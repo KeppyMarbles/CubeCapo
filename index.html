@@ -136,7 +136,7 @@
                   <div class="strategy-group">
                     <h3>Move Transformations</h3>
                     <div class="strategy-fields">
-                      <label title="If single moves can be replaced with wide moves (e.g. R -> r)">Wide Replace
+                      <label title="If single moves can be replaced with wide moves (e.g. L -> r)">Wide Replace
                         <input type="checkbox" id="wideReplace" checked/>
                       </label>
                       <label title="Try injecting X rotations mid-scramble">Inject X Rotations
@@ -154,29 +154,29 @@
                   <div class="strategy-group">
                     <h3>Search Exploration</h3>
                     <div class="strategy-fields">
-                      <label title="If the search should explore all starting cube orientations">Search Starting Orientations
-                        <input type="checkbox" id="searchStartingOrientations"/>
-                      </label>
-                      <label title="Always explore regrip candidates even when a direct transition exists">Search Regrips
-                        <input type="checkbox" id="searchRegrips"/>
+                     <label title="Max number of moves to optimize at a time (0 for whole scramble)">Scramble Partition Length
+                        <input type="number" id="partitionLength" min="0" value="0"/>
                       </label>
                       <label title="Maximum number of candidate regrips to explore when a regrip is required">Max Regrip Branches
                         <input type="number" id="maxRegripBranches" min="1" max="25" value="2"/>
+                      </label>
+                      <label title="If the search should explore all starting cube orientations">Search Starting Orientations
+                        <input type="checkbox" id="searchStartingOrientations"/>
+                      </label>
+                      <label title="Always explore regrip candidates even when a direct transition exists">Search For Regrips
+                        <input type="checkbox" id="searchRegrips"/>
                       </label>
                     </div>
                   </div>
 
                   <div class="strategy-group">
-                    <h3>Engine & Limits</h3>
+                    <h3>Limits & Optimizations (Advanced)</h3>
                     <div class="strategy-fields">
                       <label title="Number of iterations to try on each orientation before bailing out">Max Iterations
                         <input type="number" id="iterations"/>
                       </label>
                       <label title="The most the current cost can be above the best cost before pruning the branch. Increase this if you have negative cost values">Pruning Threshold
                         <input type="number" id="depth"/>
-                      </label>
-                      <label title="Maximum move count per sub-scramble partition to optimize long scrambles (0 to disable)">Partition Length
-                        <input type="number" id="partitionLength" min="0" value="0"/>
                       </label>
                       <label title="If reaching an already visited state [current grip & scramble index & cube orientation] should prune the current branch">Memoize
                         <input type="checkbox" id="memoize"/>
