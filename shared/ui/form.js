@@ -314,11 +314,17 @@ export async function setupForm(onSubmit, onFormatChange) {
         //"showBoundaries", 
         "wedgeNotation", 
         "showOrientationColors", 
+        "compactOrientationColors",
         "reorient"
     ];
+    const updateCompactOrientationDisabled = () => {
+        getElement("compactOrientationColors", HTMLInputElement).disabled = !getElement("showOrientationColors", HTMLInputElement).checked;
+    };
+    updateCompactOrientationDisabled();
     formatInputIds.forEach(id => {
         const el = getElement(id, HTMLElement);
         el.addEventListener("change", () => {
+            if (id === "showOrientationColors") updateCompactOrientationDisabled();
             saveFormatOptionsNow();
             onFormatChange?.();
         });
@@ -1041,6 +1047,7 @@ export function collectFormatOptionsValues() {
         //showBoundaries: getElement("showBoundaries", HTMLInputElement).checked,
         wedgeNotation: getElement("wedgeNotation", HTMLInputElement).checked,
         showOrientationColors: getElement("showOrientationColors", HTMLInputElement).checked,
+        compactOrientationColors: getElement("compactOrientationColors", HTMLInputElement).checked,
         reorient: getElement("reorient", HTMLInputElement).checked,
         colorScheme: collectColorSchemeValues(),
     };
@@ -1084,7 +1091,11 @@ function applyFormatOptionsValues(formatOpts) {
     getElement("showGrips", HTMLInputElement).checked = Boolean(opts.showGrips ?? defaultFormatOptions.showGrips);
     //getElement("showBoundaries", HTMLInputElement).checked = Boolean(opts.showBoundaries ?? defaultFormatOptions.showBoundaries);
     getElement("wedgeNotation", HTMLInputElement).checked = Boolean(opts.wedgeNotation ?? defaultFormatOptions.wedgeNotation);
-    getElement("showOrientationColors", HTMLInputElement).checked = Boolean(opts.showOrientationColors ?? defaultFormatOptions.showOrientationColors);
+    const showOrientationColors = Boolean(opts.showOrientationColors ?? defaultFormatOptions.showOrientationColors);
+    getElement("showOrientationColors", HTMLInputElement).checked = showOrientationColors;
+    const compactOrientationEl = getElement("compactOrientationColors", HTMLInputElement);
+    compactOrientationEl.checked = Boolean(opts.compactOrientationColors ?? defaultFormatOptions.compactOrientationColors);
+    compactOrientationEl.disabled = !showOrientationColors;
     getElement("reorient", HTMLInputElement).checked = Boolean(opts.reorient ?? defaultFormatOptions.reorient);
 }
 

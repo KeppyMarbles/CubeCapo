@@ -22,6 +22,7 @@ export const defaultFormatOptions = Object.freeze({
     showBoundaries: false,
     wedgeNotation: true,
     showOrientationColors: true,
+    compactOrientationColors: false,
     reorient: false,
     colorScheme: defaultColorScheme
 });

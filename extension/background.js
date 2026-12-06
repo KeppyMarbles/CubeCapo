@@ -1,6 +1,7 @@
 import { ScrambleOptimizer } from "../shared/cube/optimizer.js";
 import { ExecutionEvaluator } from "../shared/cube/evaluator.js";
 import { defaultCostConfiguration, defaultFormatOptions, defaultFingertricks, defaultRunOptions, defaultParseOptions } from "../shared/defaults.js";
+import { DEFAULT_PROFILE_NAME } from "../shared/profiles.js";
 import { ScrambleParser } from "../shared/cube/parser.js";
 /** @import { SendOptimizationResponse } from "../shared/cube/optimizer.js" */
 
@@ -50,7 +51,7 @@ extAPI.runtime.onMessage.addListener(
                     return;
                 }
 
-                const store = await extAPI.storage.local.get(["costConfig", "searchOptions", "scrambleOptions", "formatOptions", "parseOptions", "transitionConfig"]);
+                const store = await extAPI.storage.local.get(["costConfig", "searchOptions", "scrambleOptions", "formatOptions", "parseOptions", "transitionConfig", "activeProfile"]);
                 const parseOptions = { ...defaultParseOptions, ...store.parseOptions };
 
                 // Validate scramble move syntax
@@ -94,7 +95,8 @@ extAPI.runtime.onMessage.addListener(
                     bestCost,
                     searchTime: end - start,
                     cubeSize: optimizer.options.cubeSize,
-                    resolvedNotation: parseResult.resolvedNotation
+                    resolvedNotation: parseResult.resolvedNotation,
+                    profileName: store.activeProfile || DEFAULT_PROFILE_NAME
                 });
             } catch (error) {
                 console.error("Optimization background task error:", error);

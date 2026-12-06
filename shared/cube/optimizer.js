@@ -16,6 +16,7 @@ import { getOrientationColors, getRestoringRotation, detectCubeSize, normalizeSc
  * @property {boolean} [showBoundaries] If the scramble should show `|` where partitions were made
  * @property {boolean} [wedgeNotation] If wide moves should be output using wedge count notation (e.g. Rw, 3Rw)
  * @property {boolean} [showOrientationColors] If starting orientation should be displayed as color names (e.g. White top, Green front)
+ * @property {boolean} [compactOrientationColors] If starting orientation colors should be abbreviated to their first character (e.g. [Y/O])
  * @property {boolean} [reorient] If ending rotation moves should be appended to undo starting rotation
  * @property {ColorSchemeConfig} [colorScheme] Color mapping for faces
  */
@@ -82,6 +83,7 @@ import { getOrientationColors, getRestoringRotation, detectCubeSize, normalizeSc
  * @property {number} [searchTime] Search runtime in milliseconds
  * @property {number | null} [cubeSize] Detected cube dimension (e.g. 3 for 3x3)
  * @property {NotationMode} [resolvedNotation] Resolved notation mode ('wca' | 'sign')
+ * @property {string} [profileName] Name of the active profile used for optimization
  * @property {string} [error] Error message if optimization failed
  * @property {boolean} [isParseError] Whether the failure was due to unparseable/unsupported scramble text
  */
@@ -711,7 +713,11 @@ export class ScrambleOptimizer {
         const formatGrip = (/** @type {GripState} */ g) => `[${g.replace(" ", "/")}]`;
 
         const { topColor, frontColor } = getOrientationColors(candidate.startingRotation, options.colorScheme);
-        const orientationColorStr = topColor && frontColor ? `${topColor} U ${frontColor} F` : "";
+        const orientationColorStr = topColor && frontColor
+            ? (options.compactOrientationColors
+                ? `${Array.from(topColor)[0]}/${Array.from(frontColor)[0]}`
+                : `${topColor} U ${frontColor} F`)
+            : "";
         const rotations = options.showOrientationColors
             ? (orientationColorStr ? [`[${orientationColorStr}]`] : [])
             : [candidate.startingRotation?.up, candidate.startingRotation?.front].filter(Boolean);

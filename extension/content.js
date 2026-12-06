@@ -280,7 +280,7 @@ function showOptimizedState(scrambleElement, data) {
     const inputNot = !data.resolvedNotation ? "Unknown" : (data.resolvedNotation === "sign" ? "SiGN" : "WCA");
     const notStr = `${inputNot}→WCA`;
     const bestCost = data.bestCost ?? 0;
-    const transposedBadgeText = `(Transposed | Cost: ${bestCost.toFixed(1)} | Size: ${sizeStr} | Notation: ${notStr})`;
+    const transposedBadgeText = `(Config: ${data.profileName} | Cost: ${bestCost.toFixed(1)} | Size: ${sizeStr} | Notation: ${notStr})`;
     const originalBadgeText = "(Original)";
 
     const badge = document.createElement("span");
