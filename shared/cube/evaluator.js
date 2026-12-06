@@ -386,14 +386,12 @@ export class ExecutionEvaluator {
     computeCost(transition, move, cubeSize = null, regripFromGrip, outDetails) {
         if (!transition) return Infinity;
 
-        let regripCost = 0;
-        if (transition.regripFactor !== undefined) {
-            regripCost = transition.regripFactor * (this.config.general.regrip ?? 0);
-        } else if (transition.regripCost !== undefined) {
-            regripCost = transition.regripCost;
+        let regripCost = (transition.regripFactor ?? 0) * (this.config.general.regrip ?? 0);
+        if (transition.regripCost !== undefined) {
+            regripCost += transition.regripCost;
         } else if (regripFromGrip) {
             const distance = computeRegripDistance(regripFromGrip, transition.regripPrompt || transition.next);
-            regripCost = (this.config.general.regrip ?? 0) + distance * (this.config.general.regripPerStep ?? 0);
+            regripCost += (this.config.general.regrip ?? 0) + distance * (this.config.general.regripPerStep ?? 0);
         }
 
         const gripCost = this.config.grip[transition.next] ?? 0;
@@ -439,8 +437,8 @@ export class ExecutionEvaluator {
         if ((!directTrans || searchRegrips) && maxRegripBranches > 0) {
             const baseRegrip = this.config.general.regrip ?? 0;
             const regripPerStep = this.config.general.regripPerStep ?? 0;
-            /** @type {ExecutionStep[]} */
-            const regrips = [];
+            /** @type {Map<GripState, ExecutionStep>} */
+            const bestRegripByNext = new Map();
 
             for (const targetGrip of this.allGripKeys) {
                 if (targetGrip === currentGrip) continue;
@@ -454,10 +452,20 @@ export class ExecutionEvaluator {
                     regripFrom: currentGrip,
                     regripPrompt: targetGrip,
                     regripCost: baseRegrip + computeRegripDistance(currentGrip, targetGrip) * regripPerStep,
+                    ...(targetTrans.regripFactor !== undefined ? { regripFactor: targetTrans.regripFactor } : {}),
                 };
-                regrips.push({ transition, nextGrip: targetTrans.next, cost: this.computeCost(transition, move, cubeSize, currentGrip) });
+                const step = { transition, nextGrip: targetTrans.next, cost: this.computeCost(transition, move, cubeSize, currentGrip) };
+                const prev = bestRegripByNext.get(targetTrans.next);
+                const isCheaper = !prev || step.cost < prev.cost;
+                const isBetterPrompt = prev !== undefined
+                    && step.cost === prev.cost
+                    && (this.config.grip[targetGrip] ?? 0) < (this.config.grip[prev.transition.regripPrompt ?? prev.nextGrip] ?? 0);
+                if (isCheaper || isBetterPrompt) {
+                    bestRegripByNext.set(targetTrans.next, step);
+                }
             }
 
+            const regrips = Array.from(bestRegripByNext.values());
             regrips.sort((a, b) => a.cost - b.cost);
             steps.push(...regrips.slice(0, maxRegripBranches));
         }
