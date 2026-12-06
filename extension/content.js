@@ -265,13 +265,12 @@ function showOptimizedState(scrambleElement, data) {
         bar = document.createElement("div");
         bar.id = "cubecapo-indicator";
         bar.className = "cubecapo-indicator-bar";
+        // Stop propagation on clicks inside the indicator bar
+        bar.addEventListener("click", (/** @type {Event} */ e) => e.stopPropagation());
         if (scrambleElement.parentNode) {
             scrambleElement.parentNode.insertBefore(bar, scrambleElement);
         }
     }
-
-    // Stop propagation on clicks inside the indicator bar
-    bar.addEventListener("click", (/** @type {Event} */ e) => e.stopPropagation());
 
     bar.replaceChildren();
 

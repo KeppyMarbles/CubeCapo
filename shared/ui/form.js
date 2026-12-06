@@ -1,6 +1,6 @@
 import { ScrambleParser } from "../cube/parser.js";
 import { costToColor, formatFingertrick } from "./stats.js";
-import { defaultCostConfiguration, defaultFormatOptions, defaultSearchOptions, defaultScrambleOptions, defaultFingertricks, defaultColorScheme, strategyPresets } from "../defaults.js";
+import { defaultCostConfiguration, defaultFormatOptions, defaultSearchOptions, defaultScrambleOptions, defaultParseOptions, defaultFingertricks, defaultColorScheme, strategyPresets } from "../defaults.js";
 import { Move } from "../cube/move.js";
 import { THUMB_POSITIONS, RIGHT_FINGERTRICKS, LEFT_FINGERTRICKS, mirrorRightFingertrick, mirrorLeftFingertrick } from "../cube/evaluator.js";
 import { cloneTemplate, getElement, queryElement, queryElementOptional, queryElements } from "./dom.js";
@@ -9,7 +9,7 @@ import { DEFAULT_PROFILE_NAME, CUSTOM_PROFILE_NAME, migrateConfig, persistActive
 /** @import { Profile, ProfileMap } from "../profiles.js" */
 /** @import { CostConfig, TransitionConfig, ThumbPosition, RightFingertrick, LeftFingertrick } from "../cube/evaluator.js" */
 /** @import { RunOptions, SearchOptions, ScrambleOptions, FormatOptions } from "../cube/optimizer.js" */
-/** @import { ParseResult, NotationMode } from "../cube/parser.js" */
+/** @import { ParseResult, ParseOptions, NotationMode } from "../cube/parser.js" */
 /** @import { MoveKey } from "../cube/move.js" */
 /** @import { ColorSchemeConfig } from "../cube/util.js" */
 
@@ -194,6 +194,7 @@ export async function setupForm(onSubmit, onFormatChange) {
     }
 
     applyScrambleOptionsValues(await loadOptions("scrambleOptions", defaultScrambleOptions));
+    applyParseOptionsValues(await loadOptions("parseOptions", defaultParseOptions));
     applySearchOptionsValues(await loadOptions("searchOptions", defaultSearchOptions));
     applyFormatOptionsValues(await loadOptions("formatOptions", defaultFormatOptions));
 
@@ -339,6 +340,12 @@ export async function setupForm(onSubmit, onFormatChange) {
     getElement("cubeSize", HTMLSelectElement).addEventListener("change", async (e) => {
         if (!(e.target instanceof HTMLSelectElement)) return;
         await saveOptions("scrambleOptions", collectScrambleOptionsValues());
+        notifySettingsChanged();
+    });
+
+    getElement("notationMode", HTMLSelectElement).addEventListener("change", async (e) => {
+        if (!(e.target instanceof HTMLSelectElement)) return;
+        await saveOptions("parseOptions", collectParseOptionsValues());
         notifySettingsChanged();
     });
 
@@ -651,10 +658,7 @@ export async function setupForm(onSubmit, onFormatChange) {
             if (!rawText) {
                 throw new Error("Please enter a scramble to analyze.");
             }
-            const notationSelect = getElement("notationMode", HTMLSelectElement);
-            const notationVal = notationSelect.value;
-            const notation = /** @type {NotationMode} */ (notationVal ? notationVal : null);
-            const parseResult = ScrambleParser.parse(rawText, { notation });
+            const parseResult = ScrambleParser.parse(rawText, collectParseOptionsValues());
             const options = { ...collectSearchOptionsValues(), ...collectScrambleOptionsValues() };
 
             submitButton.disabled = true;
@@ -909,14 +913,6 @@ function updateCostInputColors(form) {
 }
 
 /**
- * Save config to local storage / chrome storage
- * @param {CostConfig} config 
- */
-async function saveCostConfig(config) {
-    await setStorageItem("costConfig", config);
-}
-
-/**
  * Get the cost configuration saved in storage
  * @returns {Promise<CostConfig | null>}
  */
@@ -1008,6 +1004,17 @@ function collectScrambleOptionsValues() {
 }
 
 /**
+ * Gather the current parse option values from the DOM
+ * @returns {Partial<ParseOptions>}
+ */
+function collectParseOptionsValues() {
+    const val = getElement("notationMode", HTMLSelectElement).value;
+    /** @type {NotationMode} */
+    const notation = val === "wca" || val === "sign" ? val : null;
+    return { notation };
+}
+
+/**
  * Gather the current color scheme values from the DOM
  * @returns {ColorSchemeConfig}
  */
@@ -1078,6 +1085,14 @@ function applySearchOptionsValues(runOpts) {
  */
 function applyScrambleOptionsValues(scrambleOpts) {
     getElement("cubeSize", HTMLSelectElement).value = scrambleOpts.cubeSize === null ? "" : String(scrambleOpts.cubeSize);
+}
+
+/**
+ * Populate the parse option DOM elements with the provided values
+ * @param {ParseOptions} parseOpts
+ */
+function applyParseOptionsValues(parseOpts) {
+    getElement("notationMode", HTMLSelectElement).value = parseOpts.notation === null ? "" : String(parseOpts.notation);
 }
 
 /**

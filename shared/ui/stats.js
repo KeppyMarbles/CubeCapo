@@ -275,7 +275,8 @@ function drawOrientationInfoTable(info) {
     tbody.replaceChildren();
 
     let total = 0;
-    for (const row of info) { //TODO sort by best cost
+    const sorted = [...info].sort((a, b) => a.cost - b.cost);
+    for (const row of sorted) {
         total += row.iterations;
         const tr = cloneTemplate("orientationRowTemplate", HTMLTableRowElement);
 
