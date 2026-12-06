@@ -1,4 +1,4 @@
-import { Move } from "./move.js";
+import { Move, ALPHAS, ALPHA_INDEXES } from "./move.js";
 import { defaultParseOptions } from "../defaults.js";
 
 /** @typedef {'wca' | 'sign' | null} NotationMode */
@@ -15,8 +15,6 @@ import { defaultParseOptions } from "../defaults.js";
  * @property {NotationMode} resolvedNotation The resolved notation mode that was used ('wca' | 'sign')
  */
 
-const MOVE_REGEX = /^(\d*)([RLUDFBrludfbMESxyz])(w)?(2)?(')?$/;
-
 /**
  * Token types for scramble parsing
  * @typedef {'MOVE' | 'LBRACKET' | 'RBRACKET' | 'LPAREN' | 'RPAREN' | 'COMMA' | 'COLON' | 'NUMBER' | 'PRIME' | 'EOF'} TokenType
@@ -29,11 +27,36 @@ const MOVE_REGEX = /^(\d*)([RLUDFBrludfbMESxyz])(w)?(2)?(')?$/;
  * @property {number} index
  */
 
+/** @type {Readonly<Record<string, TokenType>>} */
+const STRUCTURAL_TOKENS = Object.freeze({
+    "[": "LBRACKET", "]": "RBRACKET",
+    "(": "LPAREN",   ")": "RPAREN",
+    ",": "COMMA",    ":": "COLON",
+});
+
+/** @type {ReadonlySet<TokenType>} */
+const SEQUENCE_STOP_TOKENS = new Set(["EOF", "RBRACKET", "RPAREN", "COMMA", "COLON"]);
+
+/** @type {ReadonlySet<string>} */
+const FACE_SET = new Set(Move.MOVE_LIST);
+/** @type {ReadonlySet<string>} */
+const MIDDLE_SET = new Set(Move.MIDDLE_MOVE_LIST);
+/** @type {ReadonlySet<string>} */
+const ROTATION_SET = new Set(Move.ROTATION_LIST);
+
+const MOVE_PATTERN = "(\\d*)([RLUDFBrludfbMESxyz])(w)?(2)?(')?";
+const MOVE_REGEX = new RegExp(`^${MOVE_PATTERN}$`);
+const MOVE_STICKY = new RegExp(MOVE_PATTERN, "y");
+const NUMBER_STICKY = /\d+/y;
+
+/** @param {Token | undefined} token */
+const isGroupEnd = (token) => token?.type === "RBRACKET" || token?.type === "RPAREN";
+
 export class ScrambleParser {
     /**
      * Parses a raw scramble string (supporting commutators, conjugates, groups, and SiGN/WCA notation).
-     * @param {string} input - Raw scramble input string
-     * @param {Partial<ParseOptions>} [options] - Parsing configuration options
+     * @param {string} input Raw scramble input string
+     * @param {Partial<ParseOptions>} [options] Parsing configuration options
      * @returns {ParseResult}
      */
     static parse(input, options = {}) {
@@ -42,181 +65,119 @@ export class ScrambleParser {
         }
 
         const opts = { ...defaultParseOptions, ...options };
-        const maxDepth = opts.maxNestingDepth;
         const rawTokens = ScrambleParser.tokenize(input);
-
-        // Resolve notation mode
         const resolvedNotation = opts.notation ?? ScrambleParser.detectNotation(rawTokens);
+        const parser = new ScrambleParser(rawTokens, resolvedNotation, opts.maxNestingDepth);
 
-        // Parse token stream into AST / Move array
-        const parser = new ScrambleParser(rawTokens, resolvedNotation, maxDepth);
-        const moves = parser.parseScramble();
-
-        return {
-            moves,
-            resolvedNotation
-        };
+        return { moves: parser.parseScramble(), resolvedNotation };
     }
 
     /**
-     * Tokenizes raw input string into token array.
-     * @param {string} input 
+     * Tokenizes raw input string into a token array.
+     * @param {string} input
      * @returns {Token[]}
      */
     static tokenize(input) {
         /** @type {Token[]} */
         const tokens = [];
         let i = 0;
-        const len = input.length;
 
-        while (i < len) {
+        while (i < input.length) {
             const char = input[i];
-
-            // Skip whitespace
             if (/\s/.test(char)) {
                 i++;
                 continue;
             }
 
-            // Single-character structural tokens
-            if (char === "[") {
-                tokens.push({ type: "LBRACKET", value: "[", index: i });
-                i++;
-                continue;
-            }
-            if (char === "]") {
-                tokens.push({ type: "RBRACKET", value: "]", index: i });
-                i++;
-                continue;
-            }
-            if (char === "(") {
-                tokens.push({ type: "LPAREN", value: "(", index: i });
-                i++;
-                continue;
-            }
-            if (char === ")") {
-                tokens.push({ type: "RPAREN", value: ")", index: i });
-                i++;
-                continue;
-            }
-            if (char === ",") {
-                tokens.push({ type: "COMMA", value: ",", index: i });
-                i++;
-                continue;
-            }
-            if (char === ":") {
-                tokens.push({ type: "COLON", value: ":", index: i });
-                i++;
+            const structural = STRUCTURAL_TOKENS[char];
+            if (structural) {
+                tokens.push({ type: structural, value: char, index: i++ });
                 continue;
             }
 
-            // Post-group modifiers: digits or prime following ], ), or NUMBER after group
-            const prevToken = tokens[tokens.length - 1];
-            const isAfterGroup = prevToken && (
-                prevToken.type === "RBRACKET" ||
-                prevToken.type === "RPAREN" ||
-                (prevToken.type === "NUMBER" && tokens.length >= 2 && (tokens[tokens.length - 2].type === "RBRACKET" || tokens[tokens.length - 2].type === "RPAREN"))
-            );
+            // Post-group modifiers: digits or prime immediately following ], ), or a group repeat count
+            const prev = tokens[tokens.length - 1];
+            const isAfterGroup = isGroupEnd(prev) || (prev?.type === "NUMBER" && isGroupEnd(tokens[tokens.length - 2]));
             if (isAfterGroup) {
-                if (/\d/.test(char) && prevToken.type !== "NUMBER") {
-                    let numStr = "";
-                    const numStart = i;
-                    while (i < len && /\d/.test(input[i])) {
-                        numStr += input[i];
-                        i++;
+                if (prev.type !== "NUMBER") {
+                    NUMBER_STICKY.lastIndex = i;
+                    const numMatch = NUMBER_STICKY.exec(input);
+                    if (numMatch) {
+                        tokens.push({ type: "NUMBER", value: numMatch[0], index: i });
+                        i = NUMBER_STICKY.lastIndex;
+                        continue;
                     }
-                    tokens.push({ type: "NUMBER", value: numStr, index: numStart });
-                    continue;
                 }
                 if (char === "'") {
-                    tokens.push({ type: "PRIME", value: "'", index: i });
-                    i++;
+                    tokens.push({ type: "PRIME", value: "'", index: i++ });
                     continue;
                 }
             }
 
-            // Move token: digit(s)? + letter + w? + 2? + '?
-            let matchStr = "";
-            const moveStart = i;
-
-            // Consume optional digits
-            while (i < len && /\d/.test(input[i])) {
-                matchStr += input[i];
-                i++;
-            }
-            // Consume letter
-            if (i < len && /[RLUDFBrludfbMESxyz]/.test(input[i])) {
-                matchStr += input[i];
-                i++;
-                // Consume optional 'w'
-                if (i < len && input[i] === "w") {
-                    matchStr += "w";
-                    i++;
-                }
-                // Consume optional '2'
-                if (i < len && input[i] === "2") {
-                    matchStr += "2";
-                    i++;
-                }
-                // Consume optional "'"
-                if (i < len && input[i] === "'") {
-                    matchStr += "'";
-                    i++;
-                }
-
-                if (MOVE_REGEX.test(matchStr)) {
-                    tokens.push({ type: "MOVE", value: matchStr, index: moveStart });
-                    continue;
-                }
+            MOVE_STICKY.lastIndex = i;
+            const moveMatch = MOVE_STICKY.exec(input);
+            if (moveMatch) {
+                tokens.push({ type: "MOVE", value: moveMatch[0], index: i });
+                i = MOVE_STICKY.lastIndex;
+                continue;
             }
 
             throw new SyntaxError(`Unexpected character '${char}' at index ${i}`);
         }
 
-        tokens.push({ type: "EOF", value: "", index: len });
+        tokens.push({ type: "EOF", value: "", index: input.length });
         return tokens;
     }
 
     /**
      * Auto-detects notation convention (WCA vs SiGN) from tokens.
-     * @param {Token[]} tokens 
+     * @param {Token[]} tokens
      * @returns {NotationMode}
      */
     static detectNotation(tokens) {
         let hasW = false;
-        let lowercaseCount = 0;
+        let hasLowercase = false;
         let moveCount = 0;
 
         for (const token of tokens) {
-            if (token.type === "MOVE") {
-                moveCount++;
-                if (token.value.includes("w")) {
-                    hasW = true;
-                }
-                const match = MOVE_REGEX.exec(token.value);
-                if (match) {
-                    const letter = match[2];
-                    if (/[rludfb]/.test(letter)) {
-                        lowercaseCount++;
-                    }
-                }
-            }
+            if (token.type !== "MOVE") continue;
+            moveCount++;
+            if (token.value.includes("w")) hasW = true;
+            if (/[rludfb]/.test(token.value)) hasLowercase = true;
         }
 
-        if (hasW) return "wca";
-        if (lowercaseCount > 0) {
-            if (moveCount > 30) return "sign"; // 4x4+
-            return "wca"; // 3x3 with wide moves
-        }
-
-        return "wca";
+        return !hasW && hasLowercase && moveCount > 30 ? "sign" : "wca";
     }
 
     /**
-     * Constructs a ScrambleParser instance.
-     * @param {Token[]} tokens 
-     * @param {NotationMode} notation 
-     * @param {number} maxDepth 
+     * Inverts a sequence of moves (reverses order and inverts each move).
+     * @param {Move[]} moves
+     * @returns {Move[]}
+     */
+    static invertMoves(moves) {
+        return moves.slice().reverse().map(m => m.clone().invert());
+    }
+
+    /**
+     * Repeats and optionally inverts a group move sequence.
+     * @param {Move[]} moves
+     * @param {number} count
+     * @param {boolean} isPrime
+     * @returns {Move[]}
+     */
+    static applyGroupModifiers(moves, count, isPrime) {
+        /** @type {Move[]} */
+        const repeated = [];
+        for (let c = 0; c < count; c++) {
+            for (const m of moves) repeated.push(m.clone());
+        }
+        return isPrime ? ScrambleParser.invertMoves(repeated) : repeated;
+    }
+
+    /**
+     * @param {Token[]} tokens
+     * @param {NotationMode} notation
+     * @param {number} maxDepth
      */
     constructor(tokens, notation, maxDepth) {
         this.tokens = tokens;
@@ -232,7 +193,7 @@ export class ScrambleParser {
 
     /**
      * Consumes current token and advances position.
-     * @param {TokenType} [expectedType] 
+     * @param {TokenType} [expectedType]
      * @returns {Token}
      */
     consume(expectedType) {
@@ -246,11 +207,29 @@ export class ScrambleParser {
         return token;
     }
 
+    /**
+     * Runs a nested parser rule while enforcing maxNestingDepth.
+     * @template T
+     * @param {() => T} fn
+     * @returns {T}
+     */
+    withDepth(fn) {
+        if (this.currentDepth >= this.maxDepth) {
+            throw new SyntaxError(`Maximum nesting depth of ${this.maxDepth} exceeded`);
+        }
+        this.currentDepth++;
+        try {
+            return fn();
+        } finally {
+            this.currentDepth--;
+        }
+    }
+
     parseScramble() {
         const moves = this.parseSequence();
-        if (this.peek().type !== "EOF") {
-            const t = this.peek();
-            throw new SyntaxError(`Unexpected token '${t.value}' at index ${t.index}`);
+        const next = this.peek();
+        if (next.type !== "EOF") {
+            throw new SyntaxError(`Unexpected token '${next.value}' at index ${next.index}`);
         }
         return moves;
     }
@@ -259,20 +238,11 @@ export class ScrambleParser {
         /** @type {Move[]} */
         const moves = [];
 
-        while (true) {
+        while (!SEQUENCE_STOP_TOKENS.has(this.peek().type)) {
             const token = this.peek();
-            if (
-                token.type === "EOF" ||
-                token.type === "RBRACKET" ||
-                token.type === "RPAREN" ||
-                token.type === "COMMA" ||
-                token.type === "COLON"
-            ) {
-                break;
-            }
-
             if (token.type === "MOVE") {
-                moves.push(this.parseMove());
+                const moveToken = this.consume("MOVE");
+                moves.push(this.createMoveFromToken(moveToken.value, moveToken.index));
             } else if (token.type === "LBRACKET") {
                 moves.push(...this.parseCommutator());
             } else if (token.type === "LPAREN") {
@@ -285,15 +255,10 @@ export class ScrambleParser {
         return moves;
     }
 
-    parseMove() {
-        const token = this.consume("MOVE");
-        return this.createMoveFromToken(token.value, token.index);
-    }
-
     /**
-     * Converts single move string token to Move object based on notation mode.
-     * @param {string} str 
-     * @param {number} index 
+     * Converts a single move string token to a Move object based on the active notation mode.
+     * @param {string} str
+     * @param {number} index
      * @returns {Move}
      */
     createMoveFromToken(str, index) {
@@ -303,185 +268,82 @@ export class ScrambleParser {
         }
 
         const [, slicePrefix, letter, wModifier, doubleTurn, primeTurn] = match;
-
-        let alpha = letter;
-        let isPrime = Boolean(primeTurn);
-        let isDouble = Boolean(doubleTurn);
-        let isRotation = false;
-        let isInvertedSlice = false;
-        let isMiddle = false;
-        let sliceNum = slicePrefix ? parseInt(slicePrefix, 10) : 0;
-
         const isLowercase = /[rludfb]/.test(letter);
-        const upperFace = letter.toUpperCase();
-
-        if (Move.MOVE_LIST.includes(/** @type {any} */ (upperFace))) {
-            alpha = upperFace;
-
-            if (isLowercase) {
-                if (this.notation === "sign") {
-                    // SiGN mode: lowercase face move means 2 slices (Rw) or slicePrefix slices (3r -> 3Rw)
-                    sliceNum = sliceNum || 2;
-                    isInvertedSlice = false;
-                } else {
-                    // WCA mode: lowercase face move sets isInvertedSlice = true (size-relative)
-                    isInvertedSlice = true;
-                    if (wModifier) {
-                        sliceNum = sliceNum || 2;
-                    } else {
-                        sliceNum = sliceNum || 1;
-                    }
-                }
-            } else {
-                if (wModifier) {
-                    sliceNum = sliceNum || 2;
-                } else {
-                    sliceNum = slicePrefix ? sliceNum : 1;
-                }
-            }
-        } else if (Move.MIDDLE_MOVE_LIST.includes(/** @type {any} */ (letter))) {
-            alpha = letter;
-            isMiddle = true;
-            sliceNum = 1;
-        } else if (Move.ROTATION_LIST.includes(/** @type {any} */ (letter))) {
-            alpha = letter;
-            isRotation = true;
-            sliceNum = 0;
-        } else {
+        const alphaIdx = ALPHA_INDEXES[isLowercase ? letter.toUpperCase() : letter];
+        const alpha = ALPHAS[alphaIdx];
+        if (!alpha) {
             throw new SyntaxError(`Unknown move character '${letter}' at index ${index}`);
         }
 
-        return new Move(
-            /** @type {any} */ (alpha),
-            isPrime,
-            isDouble,
-            isRotation,
-            isInvertedSlice,
-            isMiddle,
-            sliceNum
-        );
+        const isFace = FACE_SET.has(alpha);
+        const isMiddle = MIDDLE_SET.has(alpha);
+        const isRotation = ROTATION_SET.has(alpha);
+
+        let sliceNum = slicePrefix ? parseInt(slicePrefix, 10) : 0;
+        let isInvertedSlice = false;
+
+        if (isFace) {
+            if (isLowercase && this.notation === "sign") {
+                // SiGN: lowercase face move means 2 slices (Rw) or slicePrefix slices (3r -> 3Rw)
+                sliceNum = sliceNum || 2;
+            } else {
+                // WCA: lowercase face move is size-relative (inverted slice); uppercase is standard/wide
+                isInvertedSlice = isLowercase;
+                sliceNum = sliceNum || (wModifier ? 2 : 1);
+            }
+        } else if (isMiddle) {
+            sliceNum = 1;
+        }
+
+        return new Move(alpha, Boolean(primeTurn), Boolean(doubleTurn), isRotation, isInvertedSlice, isMiddle, sliceNum);
     }
 
     parseCommutator() {
-        this.checkDepth();
-        this.currentDepth++;
+        return this.withDepth(() => {
+            this.consume("LBRACKET");
+            const aSequence = this.parseSequence();
 
-        this.consume("LBRACKET");
-        const aSequence = this.parseSequence();
+            const sep = this.peek();
+            if (sep.type !== "COMMA" && sep.type !== "COLON") {
+                throw new SyntaxError(`Expected ',' or ':' inside commutator/conjugate at index ${sep.index}`);
+            }
+            this.consume();
 
-        const sepToken = this.peek();
-        if (sepToken.type !== "COMMA" && sepToken.type !== "COLON") {
-            throw new SyntaxError(
-                `Expected ',' or ':' inside commutator/conjugate at index ${sepToken.index}`
-            );
-        }
-        this.consume();
+            const bSequence = this.parseSequence();
+            this.consume("RBRACKET");
+            const { count, isPrime } = this.parseModifiers();
 
-        const bSequence = this.parseSequence();
-        this.consume("RBRACKET");
-
-        // Parse optional group modifiers after ]
-        const { count, isPrime } = this.parseModifiers();
-
-        /** @type {Move[]} */
-        let expanded = [];
-
-        if (sepToken.type === "COMMA") {
-            // [A, B] -> A B A' B'
-            const aPrime = ScrambleParser.invertMoves(aSequence);
-            const bPrime = ScrambleParser.invertMoves(bSequence);
-            expanded = [
-                ...aSequence.map(m => m.clone()),
-                ...bSequence.map(m => m.clone()),
-                ...aPrime,
-                ...bPrime
+            // [A, B] -> A B A' B' ; [A: B] -> A B A'
+            const expanded = [
+                ...aSequence,
+                ...bSequence,
+                ...ScrambleParser.invertMoves(aSequence),
+                ...(sep.type === "COMMA" ? ScrambleParser.invertMoves(bSequence) : []),
             ];
-        } else {
-            // [A: B] -> A B A'
-            const aPrime = ScrambleParser.invertMoves(aSequence);
-            expanded = [
-                ...aSequence.map(m => m.clone()),
-                ...bSequence.map(m => m.clone()),
-                ...aPrime
-            ];
-        }
-
-        // Apply count & prime modifiers to the expanded result
-        expanded = ScrambleParser.applyGroupModifiers(expanded, count, isPrime);
-
-        this.currentDepth--;
-        return expanded;
+            return ScrambleParser.applyGroupModifiers(expanded, count, isPrime);
+        });
     }
 
     parseGroup() {
-        this.checkDepth();
-        this.currentDepth++;
-
-        this.consume("LPAREN");
-        const innerSequence = this.parseSequence();
-        this.consume("RPAREN");
-
-        const { count, isPrime } = this.parseModifiers();
-
-        let expanded = ScrambleParser.applyGroupModifiers(innerSequence, count, isPrime);
-
-        this.currentDepth--;
-        return expanded;
+        return this.withDepth(() => {
+            this.consume("LPAREN");
+            const innerSequence = this.parseSequence();
+            this.consume("RPAREN");
+            const { count, isPrime } = this.parseModifiers();
+            return ScrambleParser.applyGroupModifiers(innerSequence, count, isPrime);
+        });
     }
 
     parseModifiers() {
         let count = 1;
         let isPrime = false;
-
         if (this.peek().type === "NUMBER") {
-            const numToken = this.consume("NUMBER");
-            count = parseInt(numToken.value, 10);
+            count = parseInt(this.consume("NUMBER").value, 10);
         }
         if (this.peek().type === "PRIME") {
             this.consume("PRIME");
             isPrime = true;
         }
-
         return { count, isPrime };
-    }
-
-    checkDepth() {
-        if (this.currentDepth >= this.maxDepth) {
-            throw new SyntaxError(`Maximum nesting depth of ${this.maxDepth} exceeded`);
-        }
-    }
-
-    /**
-     * Inverts a sequence of moves (reverses order and inverts each move).
-     * @param {Move[]} moves 
-     * @returns {Move[]}
-     */
-    static invertMoves(moves) {
-        const result = [];
-        for (let i = moves.length - 1; i >= 0; i--) {
-            result.push(moves[i].clone().invert());
-        }
-        return result;
-    }
-
-    /**
-     * Repeats and optionally inverts a group move sequence.
-     * @param {Move[]} moves 
-     * @param {number} count 
-     * @param {boolean} isPrime 
-     * @returns {Move[]}
-     */
-    static applyGroupModifiers(moves, count, isPrime) {
-        /** @type {Move[]} */
-        let repeated = [];
-        for (let c = 0; c < count; c++) {
-            for (const m of moves) {
-                repeated.push(m.clone());
-            }
-        }
-        if (isPrime) {
-            repeated = ScrambleParser.invertMoves(repeated);
-        }
-        return repeated;
     }
 }

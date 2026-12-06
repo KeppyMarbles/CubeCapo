@@ -5,10 +5,10 @@ import {
     getOrientationIndex, getWideRotation
 } from "./rotations.js";
 import { getOrientationColors, getRestoringRotation, detectCubeSize, normalizeScramble, getFinalOrientation } from "./util.js";
-/** @import { ExecutionEvaluator, GripState, Transition, ExecutionStep, CostDetails } from "./evaluator.js" */
+/** @import { ExecutionEvaluator, GripState, Transition, CostDetails } from "./evaluator.js" */
 /** @import { Orientation, StartingRotation, ColorSchemeConfig } from "./util.js" */
 /** @import { ParseResult, NotationMode } from "./parser.js" */
-/** @import { FaceStr, MoveStr, RotationStr } from "./move.js" */
+/** @import { FaceStr, MoveStr } from "./move.js" */
 
 /**
  * @typedef {Object} FormatOptions
@@ -62,14 +62,12 @@ import { getOrientationColors, getRestoringRotation, detectCubeSize, normalizeSc
  * @property {GripState} startingGrip Starting thumb placement grip
  * @property {number[]} partitionBoundaries Indices where partition boundaries occur
  * @property {GripState} finalGrip Final thumb placement grip after candidate execution
- * @property {number} [physicalOffset] Cumulative physical index offset due to length-changing transforms
- * @property {number} [logicalIndex] Current logical progress index in the original scramble
  */
 
 /**
  * @typedef ScrambleBreakdownEntry
  * @property {MoveStr} move The move for this step
- * @property {Transition} transition The transition occuring from this move
+ * @property {Transition} transition The transition occurring from this move
  * @property {number} addedCost The total cost of the transition
  * @property {CostDetails} [costBreakdown] Itemized breakdown of the cost components (fingertrick, grip, alpha, etc.)
  * @property {boolean} [isPartitionBoundary] If this move starts a new partition
@@ -87,15 +85,14 @@ import { getOrientationColors, getRestoringRotation, detectCubeSize, normalizeSc
  * @property {string} [error] Error message if optimization failed
  */
 
-/**
- * @typedef {(response: OptimizationResult) => void} SendOptimizationResponse
- */
+/** @typedef {(response: OptimizationResult) => void} SendOptimizationResponse */
 
 /**
  * @typedef {Object} SearchContext One partition search, from a fixed starting point to a fixed end
  * @property {Move[]} moves The scramble being searched; never modified
- * @property {number} startIndex Index in moves where the search begins
- * @property {number} endIndex Index in moves where the search ends
+ * @property {number} startIndex Physical index in moves where the search begins
+ * @property {number} endIndex Physical index in moves where the search ends
+ * @property {number} offset Difference between physical index in moves and logical index in original scramble
  * @property {GripState} startGrip The grip the whole scramble started with
  * @property {number} minCost Lowest cost found so far
  * @property {ScrambleCandidate[]} minResults Candidates tied for lowest cost
@@ -115,49 +112,52 @@ import { getOrientationColors, getRestoringRotation, detectCubeSize, normalizeSc
  * @property {boolean} isDouble
  * @property {boolean} isInvertedSlice
  * @property {boolean} isRotation
- * @property {boolean} isMiddle
  * @property {(StepOption[] | undefined)[]} options Ways to execute the move, indexed by alpha * grip count + grip
  */
 
-/** Rotations that the search can inject mid-scramble, by axis */
-const INJECTABLE_ROTATIONS = Object.freeze({
-    z: Object.freeze(["z", "z'", "z2"]),
-    x: Object.freeze(["x", "x'", "x2"]),
-    y: Object.freeze(["y", "y'", "y2"]),
-});
+/**
+ * @typedef {Object} InjectedRotation
+ * @property {number} rotation Index into ROTATION_KEYS
+ * @property {number} variant Index into this.variants
+ * @property {number} alpha Index into ALPHAS
+ */
 
 export class ScrambleOptimizer {
     /**
      * Computes a unique signature string for deduplicating scramble candidates.
-     * @param {ScrambleCandidate} candidate 
+     * @param {ScrambleCandidate} candidate
      * @returns {string}
      */
     static getCandidateSignature(candidate) {
-        if (!candidate) return "";
         const rotUp = candidate.startingRotation?.up || "";
         const rotFront = candidate.startingRotation?.front || "";
-        const movesStr = candidate.scramble ? candidate.scramble.join(" ") : "";
-        return `${candidate.startingGrip || ""}|${rotUp}|${rotFront}|${movesStr}`;
+        return `${candidate.startingGrip || ""}|${rotUp}|${rotFront}|${candidate.scramble.join(" ")}`;
     }
 
     /**
-     * Helper to insert a candidate into a tied-cost candidate array with deduplication and capacity limit.
-     * @param {ScrambleCandidate[]} targetList 
-     * @param {ScrambleCandidate} candidate 
-     * @param {number} [maxCapacity] 
+     * Inserts a candidate into a tied-cost candidate array with deduplication and capacity limit.
+     * @param {ScrambleCandidate[]} targetList
+     * @param {ScrambleCandidate} candidate
+     * @param {number} [maxCapacity=50]
      */
     static addCandidate(targetList, candidate, maxCapacity = 50) {
         if (targetList.length === 0 || candidate.cost < targetList[0].cost) {
             targetList.length = 0;
             targetList.push(candidate);
-        } 
-        else if (candidate.cost === targetList[0].cost) {
-            if (targetList.length < maxCapacity) {
-                const sig = ScrambleOptimizer.getCandidateSignature(candidate);
-                const isDup = targetList.some(c => ScrambleOptimizer.getCandidateSignature(c) === sig);
-                if (!isDup) targetList.push(candidate);
+        } else if (candidate.cost === targetList[0].cost && targetList.length < maxCapacity) {
+            const sig = ScrambleOptimizer.getCandidateSignature(candidate);
+            if (!targetList.some(c => ScrambleOptimizer.getCandidateSignature(c) === sig)) {
+                targetList.push(candidate);
             }
         }
+    }
+
+    /**
+     * @param {Move[]} moves
+     * @returns {Move[]}
+     */
+    static copyScramble(moves) {
+        return moves.map(move => move.clone());
     }
 
     /**
@@ -165,13 +165,13 @@ export class ScrambleOptimizer {
      * @param {(() => Promise<void> | void) | null} [callback] Function to call when an orientation optimization finishes
      */
     constructor(evaluator, callback = null) {
-        /** @type {ExecutionEvaluator} Evaluator for grip transitions and execution costs */
+        /** @type {ExecutionEvaluator} */
         this.evaluator = evaluator;
-        /** @type {((() => Promise<void> | void)) | null} Function to call when an orientation optimization finishes */
+        /** @type {(() => Promise<void> | void) | null} */
         this.callback = callback || null;
-        /** @type {RunOptions} Active run options for scramble search */
+        /** @type {RunOptions} */
         this.options = { ...defaultRunOptions };
-        /** @type {number} The current number of iterations from search */
+        /** @type {number} */
         this.iterations = 0;
         /** @type {Map<number, number> | null} Amount of found scrambles with a specific cost */
         this.distribution = null;
@@ -185,16 +185,14 @@ export class ScrambleOptimizer {
         this.variants = [];
         /** @type {Map<number, number>} Index in variants of each distinct combination of move properties */
         this.variantIndexes = new Map();
-        /** @type {Int32Array} Variant of the rotation move for each rotation (-1 for rotations that can't be injected) */
-        this.rotationVariants = new Int32Array(ROTATION_COUNT);
-        /** @type {number[]} Rotations the search may inject before a move, in the order they are tried */
+        /** @type {InjectedRotation[]} Rotations the search may inject before a move, in the order they are tried */
         this.injectedRotations = [];
-        /** @type {Uint8Array} Whether each rotation can be performed from each grip, at grip * ROTATION_COUNT + rotation */
+        /** @type {Uint8Array} Whether each rotation can be performed directly from each grip, at grip * ROTATION_COUNT + rotation */
         this.canRotate = new Uint8Array(0);
         // Scratch space for the partition search currently running
         /** @type {Int8Array} Alpha of each move before any rotation of the search is applied */
         this.baseAlphas = new Int8Array(0);
-        /** @type {Int32Array} Variants of each move as it is, as a wide move, as a prime move, and as both; at move * 4 + kind, -1 when not allowed */
+        /** @type {Int32Array} Variants of each move (normal, wide, prime, prime+wide); at move * 4 + kind, -1 when not allowed */
         this.baseVariants = new Int32Array(0);
         /** @type {Int32Array} Variant of each move executed so far by the search */
         this.pathVariants = new Int32Array(0);
@@ -205,24 +203,8 @@ export class ScrambleOptimizer {
     }
 
     /**
-     * @param {Move[]} moves 
-     * @returns {Move[]}
-     */
-    static copyScramble(moves) {
-        return moves.map(move => move.clone());
-    }
-
-    /**
-     * @param {Move[]} scramble 
-     * @returns {string}
-     */
-    static getScrambleString(scramble) {
-        return scramble.map(m => m.toString()).join(" ");
-    }
-
-    /**
-     * Adds a scramble cost to the current distribution
-     * @param {number} cost 
+     * Adds a scramble cost to the current distribution.
+     * @param {number} cost
      */
     recordCost(cost) {
         if (!this.distribution) return;
@@ -236,20 +218,36 @@ export class ScrambleOptimizer {
      */
     initSearchTables(scrambleLength) {
         const gripCount = this.evaluator.allGripKeys.length;
+        // Each original move can have at most one rotation injected before it
+        const maxLength = scrambleLength * 2;
 
         this.memo = new Float64Array(this.options.memoize ? (scrambleLength + 1) * gripCount * ORIENTATIONS.length : 0).fill(Infinity);
+        this.baseAlphas = new Int8Array(maxLength);
+        this.baseVariants = new Int32Array(maxLength * 4);
+        this.pathVariants = new Int32Array(maxLength);
+        this.pathAlphas = new Int8Array(maxLength);
 
         this.variants = [];
         this.variantIndexes = new Map();
-        this.rotationVariants.fill(-1);
-        for (const rotKey of Object.values(INJECTABLE_ROTATIONS).flat()) {
-            this.rotationVariants[ROTATION_INDEXES[rotKey]] = this.getVariantIndex(0, rotKey.includes("'"), rotKey.includes("2"), false, true, false);
-        }
 
         this.injectedRotations = [];
-        if (this.options.injectZRotations) this.injectedRotations.push(...INJECTABLE_ROTATIONS.z.map(rotKey => ROTATION_INDEXES[rotKey]));
-        if (this.options.injectXRotations) this.injectedRotations.push(...INJECTABLE_ROTATIONS.x.map(rotKey => ROTATION_INDEXES[rotKey]));
-        if (this.options.injectYRotations) this.injectedRotations.push(...INJECTABLE_ROTATIONS.y.map(rotKey => ROTATION_INDEXES[rotKey]));
+        /** @type {readonly [boolean | undefined, "z" | "x" | "y"][]} */
+        const injectableAxes = [
+            [this.options.injectZRotations, "z"],
+            [this.options.injectXRotations, "x"],
+            [this.options.injectYRotations, "y"],
+        ];
+        for (const [enabled, axis] of injectableAxes) {
+            if (!enabled) continue;
+            const alpha = ALPHA_INDEXES[axis];
+            for (const mod of ["", "'", "2"]) {
+                this.injectedRotations.push({
+                    rotation: ROTATION_INDEXES[`${axis}${mod}`],
+                    variant: this.getVariantIndex(0, mod === "'", mod === "2", false, true),
+                    alpha,
+                });
+            }
+        }
 
         this.canRotate = new Uint8Array(gripCount * ROTATION_COUNT);
         for (let grip = 0; grip < gripCount; grip++) {
@@ -265,17 +263,16 @@ export class ScrambleOptimizer {
      * @param {boolean} isDouble
      * @param {boolean} isInvertedSlice
      * @param {boolean} isRotation
-     * @param {boolean} isMiddle
      * @returns {number} Index in this.variants of the variant with these properties
      */
-    getVariantIndex(sliceNum, isPrime, isDouble, isInvertedSlice, isRotation, isMiddle) {
-        const key = ((((sliceNum * 2 + Number(isPrime)) * 2 + Number(isDouble)) * 2 + Number(isInvertedSlice)) * 2 + Number(isRotation)) * 2 + Number(isMiddle);
+    getVariantIndex(sliceNum, isPrime, isDouble, isInvertedSlice, isRotation) {
+        const key = (((sliceNum * 2 + Number(isPrime)) * 2 + Number(isDouble)) * 2 + Number(isInvertedSlice)) * 2 + Number(isRotation);
         let index = this.variantIndexes.get(key);
         if (index === undefined) {
             index = this.variants.length;
             this.variants.push({
-                sliceNum, isPrime, isDouble, isInvertedSlice, isRotation, isMiddle,
-                options: new Array(ALPHA_COUNT * this.evaluator.allGripKeys.length).fill(undefined)
+                sliceNum, isPrime, isDouble, isInvertedSlice, isRotation,
+                options: new Array(ALPHA_COUNT * this.evaluator.allGripKeys.length).fill(undefined),
             });
             this.variantIndexes.set(key, index);
         }
@@ -295,18 +292,9 @@ export class ScrambleOptimizer {
         const cached = variant.options[slot];
         if (cached) return cached;
 
-        const moved = new Move(ALPHAS[alphaIndex], variant.isPrime, variant.isDouble, variant.isRotation, variant.isInvertedSlice, variant.isMiddle, variant.sliceNum);
+        const moved = new Move(ALPHAS[alphaIndex], variant.isPrime, variant.isDouble, variant.isRotation, variant.isInvertedSlice, false, variant.sliceNum);
         const grip = this.evaluator.allGripKeys[gripIndex];
-        /** @type {ExecutionStep[]} */
-        const steps = [];
-
-        const direct = this.evaluator.getDirectStep(grip, moved, this.options.cubeSize);
-        if (direct) {
-            steps.push(direct);
-        }
-        if (!direct || this.options.searchRegrips) {
-            steps.push(...this.evaluator.getRegripOptions(grip, moved, this.options.cubeSize, this.options.maxRegripBranches ?? 2));
-        }
+        const steps = this.evaluator.getStepOptions(grip, moved, this.options.cubeSize, Boolean(this.options.searchRegrips), this.options.maxRegripBranches ?? 2);
 
         const options = steps.map(step => ({ transition: step.transition, nextGrip: this.evaluator.getGripIndex(step.nextGrip), cost: step.cost }));
         variant.options[slot] = options;
@@ -314,22 +302,12 @@ export class ScrambleOptimizer {
     }
 
     /**
-     * Describes the moves a partition search will consider replacing, so the search itself only handles integers.
-     * @param {Move[]} moves The scramble being searched
+     * Pre-encodes the moves a partition search will consider replacing so the search itself only handles integers.
+     * @param {Move[]} moves
      * @param {number} startIndex
      * @param {number} endIndex
      */
     prepareSearch(moves, startIndex, endIndex) {
-        if (this.baseAlphas.length < moves.length) {
-            this.baseAlphas = new Int8Array(moves.length);
-            this.baseVariants = new Int32Array(moves.length * 4);
-        }
-        const maxPathLength = (endIndex - startIndex) * 2;
-        if (this.pathVariants.length < maxPathLength) {
-            this.pathVariants = new Int32Array(maxPathLength);
-            this.pathAlphas = new Int8Array(maxPathLength);
-        }
-
         for (let i = startIndex; i < endIndex; i++) {
             const move = moves[i];
             const alpha = ALPHA_INDEXES[move.alpha];
@@ -338,17 +316,17 @@ export class ScrambleOptimizer {
             }
             this.baseAlphas[i] = alpha;
 
-            const { sliceNum, isPrime, isDouble, isInvertedSlice, isRotation, isMiddle } = move;
+            const { sliceNum, isPrime, isDouble, isInvertedSlice, isRotation } = move;
             const canWide = this.canWideReplace(move);
-            this.baseVariants[i * 4] = this.getVariantIndex(sliceNum, isPrime, isDouble, isInvertedSlice, isRotation, isMiddle);
-            this.baseVariants[i * 4 + 1] = canWide ? this.getVariantIndex(sliceNum, isPrime, isDouble, true, isRotation, isMiddle) : -1;
-            this.baseVariants[i * 4 + 2] = isDouble ? this.getVariantIndex(sliceNum, !isPrime, isDouble, isInvertedSlice, isRotation, isMiddle) : -1;
-            this.baseVariants[i * 4 + 3] = isDouble && canWide ? this.getVariantIndex(sliceNum, !isPrime, isDouble, true, isRotation, isMiddle) : -1;
+            this.baseVariants[i * 4]     = this.getVariantIndex(sliceNum, isPrime, isDouble, isInvertedSlice, isRotation);
+            this.baseVariants[i * 4 + 1] = canWide ? this.getVariantIndex(sliceNum, isPrime, isDouble, true, isRotation) : -1;
+            this.baseVariants[i * 4 + 2] = isDouble ? this.getVariantIndex(sliceNum, !isPrime, isDouble, isInvertedSlice, isRotation) : -1;
+            this.baseVariants[i * 4 + 3] = isDouble && canWide ? this.getVariantIndex(sliceNum, !isPrime, isDouble, true, isRotation) : -1;
         }
     }
 
     /**
-     * Builds the full scramble for a finished search: the moves before the search, the moves chosen by it, and the untouched remainder transposed by the search's rotations
+     * Builds the full scramble for a finished search: prefix moves, chosen moves, and transposed tail moves.
      * @param {SearchContext} ctx
      * @param {number} permutationIndex
      * @param {number} pathLength
@@ -357,8 +335,8 @@ export class ScrambleOptimizer {
     buildScramble(ctx, permutationIndex, pathLength) {
         const chosen = [];
         for (let i = 0; i < pathLength; i++) {
-            const { sliceNum, isPrime, isDouble, isInvertedSlice, isRotation, isMiddle } = this.variants[this.pathVariants[i]];
-            const move = new Move(ALPHAS[this.pathAlphas[i]], isPrime, isDouble, isRotation, isInvertedSlice, isMiddle, sliceNum);
+            const { sliceNum, isPrime, isDouble, isInvertedSlice, isRotation } = this.variants[this.pathVariants[i]];
+            const move = new Move(ALPHAS[this.pathAlphas[i]], isPrime, isDouble, isRotation, isInvertedSlice, false, sliceNum);
             move.transition = this.pathTransitions[i];
             chosen.push(move);
         }
@@ -370,34 +348,27 @@ export class ScrambleOptimizer {
     }
 
     /**
-     * Depth first search over the ways to execute the moves of a partition, pruning branches that can't beat the best found.
+     * Depth-first search over the ways to execute the moves of a partition, pruning branches that can't beat the best found.
      * Cube rotations are tracked as indexes into the tables in rotations.js; the moves chosen so far are in the path arrays.
      * @param {SearchContext} ctx
      * @param {number} index Index in ctx.moves of the next move to execute
-     * @param {number} logicalIndex Logical index in original scramble
      * @param {number} gripIndex Current grip
      * @param {number} cost Cost so far
      * @param {number} orientationIndex Current orientation of the cube
      * @param {number} permutationIndex Net rotation applied so far to the moves from `index` onward
      * @param {number} pathLength Number of moves executed so far since the search began
      */
-    search(ctx, index, logicalIndex, gripIndex, cost, orientationIndex, permutationIndex, pathLength) {
+    search(ctx, index, gripIndex, cost, orientationIndex, permutationIndex, pathLength) {
         const options = this.options;
-        if (this.iterations >= options.maxIterations) {
-            return;
-        }
-        if (this.isOverBound(ctx, cost)) {
-            return;
-        }
+        if (this.iterations >= options.maxIterations || this.isOverBound(ctx, cost)) return;
         if (index >= ctx.endIndex) {
-            this.finishSearch(ctx, logicalIndex, gripIndex, cost, orientationIndex, permutationIndex, pathLength);
+            this.finishSearch(ctx, gripIndex, cost, orientationIndex, permutationIndex, pathLength);
             return;
         }
         if (options.memoize) {
+            const logicalIndex = index - ctx.offset;
             const key = (logicalIndex * this.evaluator.allGripKeys.length + gripIndex) * ORIENTATIONS.length + orientationIndex;
-            if (this.memo[key] + options.depth <= cost) {
-                return;
-            }
+            if (this.memo[key] + options.depth <= cost) return;
             this.memo[key] = cost;
         }
 
@@ -406,31 +377,30 @@ export class ScrambleOptimizer {
         const variants = this.baseVariants;
 
         // Normal branch
-        this.branch(ctx, index, logicalIndex, gripIndex, cost, orientationIndex, permutationIndex, pathLength, variants[index * 4], alpha, -1);
+        this.branch(ctx, index, gripIndex, cost, orientationIndex, permutationIndex, pathLength, variants[index * 4], alpha, -1);
 
         // Injected rotations (when the option for their axis is enabled)
         for (let i = 0; i < this.injectedRotations.length; i++) {
-            const rotation = this.injectedRotations[i];
-            if (this.canRotate[gripIndex * ROTATION_COUNT + rotation]) {
-                this.branchWithInjectedRotation(ctx, index, logicalIndex, gripIndex, cost, orientationIndex, permutationIndex, pathLength, rotation);
+            const injected = this.injectedRotations[i];
+            if (this.canRotate[gripIndex * ROTATION_COUNT + injected.rotation]) {
+                this.branchWithInjectedRotation(ctx, index, gripIndex, cost, orientationIndex, permutationIndex, pathLength, injected);
             }
         }
 
-        // wide variation (single-layer wide)
+        // Wide variation (single-layer wide)
         const wideVariant = variants[index * 4 + 1];
         if (wideVariant >= 0) {
-            this.branchWide(ctx, index, logicalIndex, gripIndex, cost, orientationIndex, permutationIndex, pathLength, wideVariant, alpha);
+            this.branchWide(ctx, index, gripIndex, cost, orientationIndex, permutationIndex, pathLength, wideVariant, alpha);
         }
 
-        // prime variation for double (toggle R2 <-> R2')
+        // Prime variation for double moves (toggle R2 <-> R2') and prime + wide combination
         const primeVariant = variants[index * 4 + 2];
         if (primeVariant >= 0) {
-            this.branch(ctx, index, logicalIndex, gripIndex, cost, orientationIndex, permutationIndex, pathLength, primeVariant, alpha, -1);
+            this.branch(ctx, index, gripIndex, cost, orientationIndex, permutationIndex, pathLength, primeVariant, alpha, -1);
 
-            // Combinations (prime + wide, prime + wideReplaceDouble, etc.)
             const primeWideVariant = variants[index * 4 + 3];
             if (primeWideVariant >= 0) {
-                this.branchWide(ctx, index, logicalIndex, gripIndex, cost, orientationIndex, permutationIndex, pathLength, primeWideVariant, alpha);
+                this.branchWide(ctx, index, gripIndex, cost, orientationIndex, permutationIndex, pathLength, primeWideVariant, alpha);
             }
         }
     }
@@ -443,9 +413,7 @@ export class ScrambleOptimizer {
      */
     isOverBound(ctx, cost) {
         const options = this.options;
-        if (cost > ctx.minCost + options.depth) {
-            return true;
-        }
+        if (cost > ctx.minCost + options.depth) return true;
         const bestCost = this.candidates[0]?.cost ?? Infinity;
         return options.pruneStartingOrientations && cost > bestCost + options.depth;
     }
@@ -454,7 +422,6 @@ export class ScrambleOptimizer {
      * Continues the search from a wide version of the current move, which also rotates the cube.
      * @param {SearchContext} ctx
      * @param {number} index
-     * @param {number} logicalIndex
      * @param {number} gripIndex
      * @param {number} cost
      * @param {number} orientationIndex
@@ -463,18 +430,17 @@ export class ScrambleOptimizer {
      * @param {number} variantIndex The wide variant of the current move
      * @param {number} alpha Alpha of the current move before it is made wide
      */
-    branchWide(ctx, index, logicalIndex, gripIndex, cost, orientationIndex, permutationIndex, pathLength, variantIndex, alpha) {
+    branchWide(ctx, index, gripIndex, cost, orientationIndex, permutationIndex, pathLength, variantIndex, alpha) {
         const wideAlpha = WIDE_OPPOSITE[alpha];
         const { isPrime, isDouble } = this.variants[variantIndex];
         const rotation = getWideRotation(wideAlpha, isPrime, isDouble);
-        this.branch(ctx, index, logicalIndex, gripIndex, cost, orientationIndex, permutationIndex, pathLength, variantIndex, wideAlpha, rotation);
+        this.branch(ctx, index, gripIndex, cost, orientationIndex, permutationIndex, pathLength, variantIndex, wideAlpha, rotation);
     }
 
     /**
      * Continues the search from executing the current move as a given variant, then rotating the cube.
      * @param {SearchContext} ctx
      * @param {number} index
-     * @param {number} logicalIndex
      * @param {number} gripIndex
      * @param {number} cost
      * @param {number} orientationIndex
@@ -482,43 +448,39 @@ export class ScrambleOptimizer {
      * @param {number} pathLength
      * @param {number} variantIndex The variant of the move to execute
      * @param {number} alpha Alpha of the move to execute
-     * @param {number} rotation Rotation the move applies to the cube afterward, or -1 for none
+     * @param {number} rotation Rotation applied to the cube afterward, or -1 for none
      */
-    branch(ctx, index, logicalIndex, gripIndex, cost, orientationIndex, permutationIndex, pathLength, variantIndex, alpha, rotation) {
+    branch(ctx, index, gripIndex, cost, orientationIndex, permutationIndex, pathLength, variantIndex, alpha, rotation) {
         const newOrientation = rotation < 0 ? orientationIndex : ORIENTATION_AFTER[orientationIndex * ROTATION_COUNT + rotation];
         const newPermutation = rotation < 0 ? permutationIndex : PERMUTATION_AFTER[permutationIndex * ROTATION_COUNT + rotation];
 
         const stepOptions = this.getStepOptions(variantIndex, alpha, gripIndex);
         for (let i = 0; i < stepOptions.length; i++) {
             const option = stepOptions[i];
-            // Same check search makes on entry; skipping the call here avoids its overhead for the many children that fail it
-            if (this.isOverBound(ctx, cost + option.cost)) {
-                continue;
-            }
+            // Same check search makes on entry; skipping the call here avoids overhead for pruned children
+            if (this.isOverBound(ctx, cost + option.cost)) continue;
             this.pathVariants[pathLength] = variantIndex;
             this.pathAlphas[pathLength] = alpha;
             this.pathTransitions[pathLength] = option.transition;
-            this.search(ctx, index + 1, logicalIndex + 1, option.nextGrip, cost + option.cost, newOrientation, newPermutation, pathLength + 1);
+            this.search(ctx, index + 1, option.nextGrip, cost + option.cost, newOrientation, newPermutation, pathLength + 1);
         }
     }
 
     /**
-     * Continues the search from performing a rotation before the current move, which is then executed in the new orientation.
+     * Continues the search from performing a rotation before the current move, then executing it in the new orientation.
      * @param {SearchContext} ctx
      * @param {number} index
-     * @param {number} logicalIndex
      * @param {number} gripIndex
      * @param {number} cost
      * @param {number} orientationIndex
      * @param {number} permutationIndex
      * @param {number} pathLength
-     * @param {number} rotation The rotation to inject
+     * @param {InjectedRotation} injected
      */
-    branchWithInjectedRotation(ctx, index, logicalIndex, gripIndex, cost, orientationIndex, permutationIndex, pathLength, rotation) {
+    branchWithInjectedRotation(ctx, index, gripIndex, cost, orientationIndex, permutationIndex, pathLength, injected) {
+        const { rotation, variant: rotationVariant, alpha: rotationAlpha } = injected;
         const newOrientation = ORIENTATION_AFTER[orientationIndex * ROTATION_COUNT + rotation];
         const newPermutation = PERMUTATION_AFTER[permutationIndex * ROTATION_COUNT + rotation];
-        const rotationVariant = this.rotationVariants[rotation];
-        const rotationAlpha = ALPHA_INDEXES[ROTATION_KEYS[rotation][0]];
         const moveVariant = this.baseVariants[index * 4];
         const rotatedAlpha = PERMUTATION_FACE[newPermutation * FACE_COUNT + this.baseAlphas[index]];
 
@@ -528,24 +490,22 @@ export class ScrambleOptimizer {
             this.pathVariants[pathLength] = rotationVariant;
             this.pathAlphas[pathLength] = rotationAlpha;
             this.pathTransitions[pathLength] = rotationOption.transition;
-            this.branch(ctx, index, logicalIndex, rotationOption.nextGrip, cost + rotationOption.cost, newOrientation, newPermutation, pathLength + 1, moveVariant, rotatedAlpha, -1);
+            this.branch(ctx, index, rotationOption.nextGrip, cost + rotationOption.cost, newOrientation, newPermutation, pathLength + 1, moveVariant, rotatedAlpha, -1);
         }
     }
 
     /**
      * Records a completed partition search if it ties or beats the best found.
      * @param {SearchContext} ctx
-     * @param {number} logicalIndex
      * @param {number} gripIndex
      * @param {number} cost
      * @param {number} orientationIndex
      * @param {number} permutationIndex
      * @param {number} pathLength
      */
-    finishSearch(ctx, logicalIndex, gripIndex, cost, orientationIndex, permutationIndex, pathLength) {
+    finishSearch(ctx, gripIndex, cost, orientationIndex, permutationIndex, pathLength) {
         if (ctx.minResults.length === 0 || cost <= ctx.minResults[0].cost) {
-            /** @type {ScrambleCandidate} */
-            const candidateItem = {
+            ScrambleOptimizer.addCandidate(ctx.minResults, {
                 scramble: this.buildScramble(ctx, permutationIndex, pathLength),
                 cost,
                 startingRotation: { up: null, front: null },
@@ -553,17 +513,15 @@ export class ScrambleOptimizer {
                 finalOrientation: { ...ORIENTATIONS[orientationIndex] },
                 partitionBoundaries: [],
                 finalGrip: this.evaluator.allGripKeys[gripIndex],
-                logicalIndex
-            };
-            ScrambleOptimizer.addCandidate(ctx.minResults, candidateItem, this.options.maxCapacity);
+            }, this.options.maxCapacity);
             ctx.minCost = ctx.minResults[0].cost;
         }
         this.recordCost(cost);
     }
 
     /**
-     * Helper checking if wide replace can be applied to a move
-     * @param {Move} move 
+     * Checks if wide replace can be applied to a move.
+     * @param {Move} move
      * @returns {boolean}
      */
     canWideReplace(move) {
@@ -571,14 +529,15 @@ export class ScrambleOptimizer {
     }
 
     /**
-     * Runs sequential partition search for a given initial scramble, starting grip, and orientation
-     * @param {Move[]} scramble 
-     * @param {GripState} startGrip 
-     * @param {number} initialCost 
-     * @param {Orientation} orientation 
+     * Runs sequential partition search for a given initial scramble, starting grip, and orientation.
+     * @param {Move[]} scramble
+     * @param {GripState} startGrip
+     * @param {number} initialCost
+     * @param {Orientation} orientation
      * @param {number} partitionLength
      */
     runPartitionSequence(scramble, startGrip, initialCost, orientation, partitionLength) {
+        const scrambleLen = scramble.length;
         /** @type {ScrambleCandidate[]} */
         let currCandidates = [{
             scramble: ScrambleOptimizer.copyScramble(scramble),
@@ -588,78 +547,48 @@ export class ScrambleOptimizer {
             finalOrientation: { ...orientation },
             partitionBoundaries: [],
             finalGrip: startGrip,
-            physicalOffset: 0,
-            logicalIndex: 0
         }];
 
-        const scrambleLen = scramble.length;
-
-        while (currCandidates.some(c => (c.logicalIndex || 0) < scrambleLen)) {
+        for (let logicalStart = 0; logicalStart < scrambleLen; logicalStart += partitionLength) {
+            const logicalEnd = Math.min(logicalStart + partitionLength, scrambleLen);
             /** @type {ScrambleCandidate[]} */
-            let nextCandidates = [];
+            const nextCandidates = [];
 
             for (const cand of currCandidates) {
-                const candLogicalStart = cand.logicalIndex || 0;
-                if (candLogicalStart >= scrambleLen) {
-                    ScrambleOptimizer.addCandidate(nextCandidates, cand, this.options.maxCapacity);
-                    continue;
-                }
-
-                const currentGrip = cand.finalGrip;
-                const candLogicalEnd = Math.min(candLogicalStart + partitionLength, scrambleLen);
-                const offset = cand.physicalOffset || 0;
-                const physicalStartIndex = candLogicalStart + offset;
-                const physicalEndIndex = candLogicalEnd + offset;
-                const origLen = cand.scramble.length;
+                const offset = cand.scramble.length - scrambleLen;
+                const startIndex = logicalStart + offset;
+                const endIndex = logicalEnd + offset;
 
                 /** @type {SearchContext} */
                 const ctx = {
                     moves: cand.scramble,
-                    startIndex: physicalStartIndex,
-                    endIndex: physicalEndIndex,
+                    startIndex,
+                    endIndex,
+                    offset,
                     startGrip,
                     minCost: Infinity,
-                    minResults: []
+                    minResults: [],
                 };
 
-                this.prepareSearch(cand.scramble, physicalStartIndex, physicalEndIndex);
-                this.search(ctx, physicalStartIndex, candLogicalStart, this.evaluator.getGripIndex(currentGrip), cand.cost, getOrientationIndex(cand.finalOrientation), 0, 0);
-
-                if (!ctx.minResults || ctx.minResults.length === 0) {
-                    continue;
-                }
+                this.prepareSearch(cand.scramble, startIndex, endIndex);
+                this.search(ctx, startIndex, this.evaluator.getGripIndex(cand.finalGrip), cand.cost, getOrientationIndex(cand.finalOrientation), 0, 0);
 
                 for (const res of ctx.minResults) {
-                    const addedOffset = res.scramble.length - origLen;
-                    const totalOffset = offset + addedOffset;
-                    const resLogicalIndex = res.logicalIndex ?? candLogicalEnd;
-                    const actualPhysicalEndIndex = resLogicalIndex + totalOffset;
-                    const newBoundaries = [ ...(cand.partitionBoundaries || []) ];
-                    if (actualPhysicalEndIndex < res.scramble.length) {
-                        newBoundaries.push(actualPhysicalEndIndex);
-                    }
+                    // Tail moves after logicalEnd are untouched, so subtracting their count gives the partition boundary
+                    const boundaryIndex = res.scramble.length - (scrambleLen - logicalEnd);
+                    const partitionBoundaries = logicalEnd < scrambleLen
+                        ? [...cand.partitionBoundaries, boundaryIndex]
+                        : [...cand.partitionBoundaries];
 
-                    /** @type {ScrambleCandidate} */
-                    const candidateItem = {
-                        scramble: res.scramble,
-                        cost: res.cost,
-                        startingRotation: cand.startingRotation || { up: null, front: null },
-                        startingGrip: startGrip,
-                        finalOrientation: res.finalOrientation,
-                        partitionBoundaries: newBoundaries,
-                        finalGrip: res.finalGrip,
-                        physicalOffset: totalOffset,
-                        logicalIndex: resLogicalIndex
-                    };
-
-                    ScrambleOptimizer.addCandidate(nextCandidates, candidateItem, this.options.maxCapacity);
+                    ScrambleOptimizer.addCandidate(nextCandidates, {
+                        ...res,
+                        startingRotation: cand.startingRotation,
+                        partitionBoundaries,
+                    }, this.options.maxCapacity);
                 }
             }
 
-            if (nextCandidates.length === 0) {
-                return null;
-            }
-
+            if (nextCandidates.length === 0) return null;
             currCandidates = nextCandidates;
         }
 
@@ -667,7 +596,7 @@ export class ScrambleOptimizer {
     }
 
     /**
-     * Runs the partition search for all orientations of the cube to find the best one
+     * Runs the partition search across cube orientations to find the lowest-cost scramble.
      * @param {ParseResult} parseResult The input parse result
      * @param {Partial<RunOptions>} [options] Options for execution
      */
@@ -679,7 +608,6 @@ export class ScrambleOptimizer {
         const rawScramble = parseResult.moves;
         this.originalFinalOrientation = getFinalOrientation(rawScramble);
         const preprocessedScramble = normalizeScramble(rawScramble);
-
         const cubeSize = options?.cubeSize || detectCubeSize(preprocessedScramble);
 
         this.options = { ...defaultRunOptions, ...options, cubeSize };
@@ -690,64 +618,51 @@ export class ScrambleOptimizer {
         this.initSearchTables(preprocessedScramble.length);
 
         const candidateGrips = this.evaluator.allGripKeys;
-        const partitionLength = Math.max(0, this.options.partitionLength || 0);
+        const partitionLength = this.options.partitionLength && this.options.partitionLength > 0
+            ? this.options.partitionLength
+            : preprocessedScramble.length;
 
-        // Check for optimization across all 24 orientations
         for (const top_rot of Move.TOP_ROTATIONS) {
             for (const front_rot of Move.FRONT_ROTATIONS) {
                 const rotatedScramble = ScrambleOptimizer.copyScramble(preprocessedScramble);
                 /** @type {Orientation} */
                 const newOrientation = { up: "U", front: "F" };
 
-                // transpose all moves according to the starting rotation
-                if (top_rot !== null) {
-                    rotatedScramble.forEach(move => move.transpose(top_rot));
-                    Move.transposeOrientation(newOrientation, top_rot);
-                }
-                if (front_rot !== null) {
-                    rotatedScramble.forEach(move => move.transpose(front_rot));
-                    Move.transposeOrientation(newOrientation, front_rot);
+                for (const rot of [top_rot, front_rot]) {
+                    if (!rot) continue;
+                    rotatedScramble.forEach(move => move.transpose(rot));
+                    Move.transposeOrientation(newOrientation, rot);
                 }
 
                 let bestGripCost = Infinity;
-                let bestGripStartingGrip = candidateGrips[0] || "F F";
-
+                let bestGripStartingGrip = candidateGrips[0];
                 const prevIterations = this.iterations;
 
                 for (const startGrip of candidateGrips) {
                     const initialCost = this.evaluator.config.grip[startGrip] || 0;
+                    const results = this.runPartitionSequence(rotatedScramble, startGrip, initialCost, newOrientation, partitionLength);
+                    if (!results) continue;
 
-                    const effectivePartition = (partitionLength > 0) ? partitionLength : rotatedScramble.length;
-                    const results = this.runPartitionSequence(rotatedScramble, startGrip, initialCost, newOrientation, effectivePartition);
-                    if (results && results.length > 0) {
-                        for (const res of results) {
-                            if (res.cost < bestGripCost) {
-                                bestGripCost = res.cost;
-                                bestGripStartingGrip = startGrip;
-                            }
-                            res.startingRotation = { up: top_rot, front: front_rot };
-                            ScrambleOptimizer.addCandidate(this.candidates, res, this.options.maxCapacity);
+                    for (const res of results) {
+                        if (res.cost < bestGripCost) {
+                            bestGripCost = res.cost;
+                            bestGripStartingGrip = startGrip;
                         }
+                        res.startingRotation = { up: top_rot, front: front_rot };
+                        ScrambleOptimizer.addCandidate(this.candidates, res, this.options.maxCapacity);
                     }
                 }
 
-                const orientationIterations = this.iterations - prevIterations;
+                this.orientationInfo.push({
+                    startingRotation: { up: top_rot, front: front_rot },
+                    startingGrip: bestGripStartingGrip,
+                    cost: bestGripCost,
+                    iterations: this.iterations - prevIterations,
+                    maxed: this.iterations >= this.options.maxIterations,
+                });
 
-                if (this.orientationInfo) {
-                    this.orientationInfo.push({
-                        startingRotation: { up: top_rot, front: front_rot }, 
-                        startingGrip: bestGripStartingGrip,
-                        cost: bestGripCost, 
-                        iterations: orientationIterations,
-                        maxed: this.iterations >= this.options.maxIterations,
-                    });
-                }
-
-                if(this.callback)
-                    await this.callback();
-
-                if(!this.options.searchStartingOrientations)
-                    return;
+                if (this.callback) await this.callback();
+                if (!this.options.searchStartingOrientations) return;
             }
         }
     }
@@ -761,30 +676,24 @@ export class ScrambleOptimizer {
         if (!candidate || !candidate.scramble) return [];
 
         const boundaries = candidate.partitionBoundaries || [];
-        let totalCost = 0;
-
         /** @type {ScrambleBreakdownEntry[]} */
         const breakdown = [];
 
         for (let i = 0; i < candidate.scramble.length; i++) {
             const move = candidate.scramble[i];
             const transition = move.transition;
-            if (!transition) {
-                break;
-            }
+            if (!transition) break;
 
             const costBreakdown = {};
             const addedCost = this.evaluator.computeCost(transition, move, this.options.cubeSize, transition.regripFrom, costBreakdown);
 
             breakdown.push({
-                move: /** @type {MoveStr} */ (move.toString(formatOptions.wedgeNotation, this.options.cubeSize)), 
-                transition, 
+                move: /** @type {MoveStr} */ (move.toString(formatOptions.wedgeNotation, this.options.cubeSize)),
+                transition,
                 addedCost,
                 costBreakdown,
-                isPartitionBoundary: i > 0 && boundaries.includes(i)
+                isPartitionBoundary: i > 0 && boundaries.includes(i),
             });
-
-            totalCost += addedCost;
         }
 
         return breakdown;
@@ -802,7 +711,7 @@ export class ScrambleOptimizer {
 
         const { topColor, frontColor } = getOrientationColors(candidate.startingRotation, options.colorScheme);
         const orientationColorStr = topColor && frontColor ? `${topColor} U ${frontColor} F` : "";
-        const rotations = options.showOrientationColors 
+        const rotations = options.showOrientationColors
             ? (orientationColorStr ? [`[${orientationColorStr}]`] : [])
             : [candidate.startingRotation?.up, candidate.startingRotation?.front].filter(Boolean);
 
@@ -811,28 +720,18 @@ export class ScrambleOptimizer {
 
         const moves = [];
         for (let i = 0; i < candidate.scramble.length; i++) {
-            if (options.showBoundaries && breakdown[i]?.isPartitionBoundary) {
-                moves.push("|");
-            }
+            if (options.showBoundaries && breakdown[i]?.isPartitionBoundary) moves.push("|");
             const move = candidate.scramble[i];
             const transition = breakdown[i]?.transition;
-            const moveStr = move.toString(options.wedgeNotation, this.options.cubeSize);
-            if (options.showGrips && transition?.regripPrompt) {
-                moves.push(formatGrip(transition.regripPrompt));
-            }
-            moves.push(moveStr);
+            if (options.showGrips && transition?.regripPrompt) moves.push(formatGrip(transition.regripPrompt));
+            moves.push(move.toString(options.wedgeNotation, this.options.cubeSize));
         }
 
-        const solverStartOrientation = { up: /** @type {FaceStr} */ ("U"), front: /** @type {FaceStr} */ ("F") };
-        if (candidate.startingRotation?.up) Move.transposeOrientation(solverStartOrientation, candidate.startingRotation.up);
-        if (candidate.startingRotation?.front) Move.transposeOrientation(solverStartOrientation, candidate.startingRotation.front);
+        const restoringRot = options.reorient
+            ? getRestoringRotation(candidate.finalOrientation, this.originalFinalOrientation)
+            : null;
+        const endRotations = restoringRot ? [restoringRot.up, restoringRot.front].filter(Boolean) : [];
 
-        const solverFinalOrientation = getFinalOrientation(candidate.scramble, solverStartOrientation);
-        const restoringRot = getRestoringRotation(solverFinalOrientation, this.originalFinalOrientation);
-        const endRotations = options.reorient
-            ? [restoringRot.up, restoringRot.front].filter(Boolean)
-            : [];
-
-        return [ ...rotations, ...startGrip, ...moves, ...endRotations ].join(" ");
+        return [...rotations, ...startGrip, ...moves, ...endRotations].join(" ");
     }
 }

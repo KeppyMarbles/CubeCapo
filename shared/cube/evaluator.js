@@ -1,33 +1,25 @@
-import { Move, ALPHA_COUNT, ALPHA_INDEXES } from "./move.js";
-/** @import { FaceStr, WideFaceStr, AxisStr, MoveKey, RotationStr, MoveStr } from "./move.js" */
+import { Move } from "./move.js";
+import { ROTATION_KEYS } from "./rotations.js";
+/** @import { FaceStr, WideFaceStr, AxisStr, MoveKey, RotationStr } from "./move.js" */
 
-/** @typedef {'F' | 'U' | 'D' | 'Bu' | 'Bd'} ThumbPosition */
+/** @type {readonly ("Bd" | "D" | "F" | "U" | "Bu")[]} Standard 5 thumb positions in physical axis order (Bd <-> D <-> F <-> U <-> Bu) */
+export const THUMB_POSITIONS = Object.freeze(/** @type {const} */ (["Bd", "D", "F", "U", "Bu"]));
 
-/**
- * @typedef {(
- *   | "index"
- *   | "index_push"
- *   | "index_front"
- *   | "index_middle"
- *   | "ring"
- *   | "ring_middle"
- *   | "ring_push"
- *   | "pinky"
- *   | "pinky_ring"
- *   | "middle"
- *   | "middle_push"
- *   | "thumb"
- *   | "twist_up"
- *   | "twist_up_double"
- *   | "twist_down"
- *   | "twist_down_double"
- * )} FingerAction
- */
+/** @typedef {typeof THUMB_POSITIONS[number]} ThumbPosition */
 
+const FINGER_ACTIONS = Object.freeze(/** @type {const} */ ([
+    "index", "index_push", "index_front", "index_middle",
+    "ring", "ring_middle", "ring_push",
+    "pinky", "pinky_ring",
+    "middle", "middle_push",
+    "thumb",
+    "twist_up", "twist_up_double", "twist_down", "twist_down_double",
+]));
+
+/** @typedef {typeof FINGER_ACTIONS[number]} FingerAction */
 /** @typedef {`right_${FingerAction}`} RightFingertrick */
 /** @typedef {`left_${FingerAction}`} LeftFingertrick */
 /** @typedef {RightFingertrick | LeftFingertrick | "rotation" | "rotation_double"} Fingertrick */
-
 /** @typedef {`${ThumbPosition} ${ThumbPosition}`} GripState */
 
 /** @typedef {Partial<Record<Fingertrick, number>>} FingertrickCosts */
@@ -36,10 +28,9 @@ import { Move, ALPHA_COUNT, ALPHA_INDEXES } from "./move.js";
 
 /**
  * @typedef {Object} GeneralCosts
- * @property {number} regrip Cost of a regrip occuring
+ * @property {number} regrip Cost of a regrip occurring
  * @property {number} [regripPerStep] Cost multiplier per chain step distance during regrip
- * //@property {number} double Cost of a double move
- * @property {number} repeatPenalty Cost of the same fingertrick occuring twice in a row
+ * @property {number} repeatPenalty Cost of the same fingertrick occurring twice in a row
  * @property {boolean} perSliceFingertrick If fingertrick cost should be applied for each effective slice
  * @property {'right' | 'left'} handedness Dominant hand preference for tiebreaking move fingertricks
  */
@@ -81,11 +72,6 @@ import { Move, ALPHA_COUNT, ALPHA_INDEXES } from "./move.js";
  * @property {LeftHandConfig} [left]
  */
 
-/** @typedef {Partial<Record<MoveKey, Record<ThumbPosition, ThumbPosition | null>>>} ThumbTransitions */
-/** @typedef {Record<GripState, number>} RegripDistanceCacheRow */
-/** @typedef {Record<GripState, RegripDistanceCacheRow>} RegripDistanceCache */
-/** @typedef {Record<MoveKey | RotationStr, GripState | null>} NextGripCacheRow */
-/** @typedef {Record<GripState, NextGripCacheRow>} NextGripCache */
 /** @typedef {Partial<Record<MoveKey | RotationStr, Transition>>} TransitionCacheRow */
 /** @typedef {Record<GripState, TransitionCacheRow>} TransitionCache */
 
@@ -95,92 +81,71 @@ import { Move, ALPHA_COUNT, ALPHA_INDEXES } from "./move.js";
  * @property {number} [grip] Cost contribution from thumb grip placement
  * @property {number} [fingertrick] Cost contribution from move fingertrick execution
  * @property {number} [alpha] Cost contribution from face/alpha turn preference
- * @property {number} [double] Cost contribution from double turns
- * @property {number} [repeatPenalty] Penalty for repeating identical move fingertricks consecutively
  */
 
-/** @type {readonly ThumbPosition[]} Standard 5 thumb positions in physical axis order (Bd <-> D <-> F <-> U <-> Bu) */
-export const THUMB_POSITIONS = Object.freeze(/** @type {readonly ThumbPosition[]} */ (["Bd", "D", "F", "U", "Bu"]));
-
-/** @type {readonly GripState[]} Flat list of all 25 explicit grip combinations */
-export const ALL_GRIPS = Object.freeze(/** @type {readonly GripState[]} */ (THUMB_POSITIONS.flatMap(l => THUMB_POSITIONS.map(r => /** @type {GripState} */ (`${l} ${r}`)))));
-
-/** @type {Record<RightFingertrick, LeftFingertrick>} */
-const RIGHT_TO_LEFT_FINGERTRICK = Object.freeze({
-    "right_index":        "left_index",
-    "right_index_push":   "left_index_push",
-    "right_index_front":  "left_index_front",
-    "right_index_middle": "left_index_middle",
-    "right_ring":         "left_ring",
-    "right_ring_middle":  "left_ring_middle",
-    "right_ring_push":    "left_ring_push",
-    "right_pinky":        "left_pinky",
-    "right_pinky_ring":   "left_pinky_ring",
-    "right_middle":       "left_middle",
-    "right_middle_push":  "left_middle_push",
-    "right_thumb":        "left_thumb",
-    "right_twist_up":           "left_twist_up",
-    "right_twist_up_double":    "left_twist_up_double",
-    "right_twist_down":         "left_twist_down",
-    "right_twist_down_double":  "left_twist_down_double",
-});
-
-/** @type {Record<LeftFingertrick, RightFingertrick>} */
-const LEFT_TO_RIGHT_FINGERTRICK = Object.freeze(/** @type {Record<LeftFingertrick, RightFingertrick>} */ (
-    Object.fromEntries(Object.entries(RIGHT_TO_LEFT_FINGERTRICK).map(([r, l]) => [l, r]))
-));
-
 /** @type {readonly RightFingertrick[]} List of all 16 right-hand fingertricks */
-export const RIGHT_FINGERTRICKS = Object.freeze(/** @type {readonly RightFingertrick[]} */ (Object.keys(RIGHT_TO_LEFT_FINGERTRICK)));
+export const RIGHT_FINGERTRICKS = Object.freeze(FINGER_ACTIONS.map(a => /** @type {RightFingertrick} */ (`right_${a}`)));
 
 /** @type {readonly LeftFingertrick[]} List of all 16 left-hand fingertricks */
-export const LEFT_FINGERTRICKS = Object.freeze(/** @type {readonly LeftFingertrick[]} */ (Object.values(RIGHT_TO_LEFT_FINGERTRICK)));
+export const LEFT_FINGERTRICKS = Object.freeze(FINGER_ACTIONS.map(a => /** @type {LeftFingertrick} */ (`left_${a}`)));
+
+/** @type {ReadonlyMap<RightFingertrick, LeftFingertrick>} */
+const RIGHT_TO_LEFT = new Map(FINGER_ACTIONS.map((a, i) => [RIGHT_FINGERTRICKS[i], LEFT_FINGERTRICKS[i]]));
+
+/** @type {ReadonlyMap<LeftFingertrick, RightFingertrick>} */
+const LEFT_TO_RIGHT = new Map(FINGER_ACTIONS.map((a, i) => [LEFT_FINGERTRICKS[i], RIGHT_FINGERTRICKS[i]]));
 
 /**
- * Mirrors a right-hand fingertrick to the left hand across the M-slice
+ * Mirrors a right-hand fingertrick to the left hand across the M-slice.
  * @param {RightFingertrick} ft
  * @returns {LeftFingertrick}
  */
 export function mirrorRightFingertrick(ft) {
-    return RIGHT_TO_LEFT_FINGERTRICK[ft];
+    const mirrored = RIGHT_TO_LEFT.get(ft);
+    if (!mirrored) throw new Error(`Unknown right fingertrick: ${ft}`);
+    return mirrored;
 }
 
 /**
- * Mirrors a left-hand fingertrick to the right hand across the M-slice
+ * Mirrors a left-hand fingertrick to the right hand across the M-slice.
  * @param {LeftFingertrick} ft
  * @returns {RightFingertrick}
  */
 export function mirrorLeftFingertrick(ft) {
-    return LEFT_TO_RIGHT_FINGERTRICK[ft];
+    const mirrored = LEFT_TO_RIGHT.get(ft);
+    if (!mirrored) throw new Error(`Unknown left fingertrick: ${ft}`);
+    return mirrored;
 }
 
-/** @type {Partial<Record<FingerAction, Record<ThumbPosition, ThumbPosition | null>>>} */
-const WRIST_TRANSITIONS = Object.freeze({
-    "twist_up":          { "Bd": "D",  "D": "F",  "F": "U",  "U": "Bu", "Bu": null },
-    "twist_down":        { "Bu": "U",  "U": "F",  "F": "D",  "D": "Bd", "Bd": null },
-    "twist_up_double":   { "Bd": "F",  "D": "U",  "F": "Bu", "U": null, "Bu": null },
-    "twist_down_double": { "Bu": "F",  "U": "D",  "F": "Bd", "D": null, "Bd": null },
+/** @type {Readonly<Record<string, number>>} Index deltas along THUMB_POSITIONS for wrist twists */
+const WRIST_DELTAS = Object.freeze({
+    twist_up: 1,
+    twist_down: -1,
+    twist_up_double: 2,
+    twist_down_double: -2,
 });
 
-/** @type {Partial<Record<RotationStr, FingerAction>>} */
-const X_ROTATION_ACTIONS = Object.freeze({
-    "x": "twist_up",
-    "x'": "twist_down",
-    "x2": "twist_up_double",
-    "x2'": "twist_down_double"
-});
+/** @type {Readonly<Record<string, number>>} Index deltas along THUMB_POSITIONS for x rotations */
+const X_ROTATION_DELTAS = Object.freeze({ "x": 1, "x'": -1, "x2": 2, "x2'": -2 });
 
-/** @type {Record<ThumbPosition, { next: ThumbPosition, regrip: boolean }>} */
-const Y90_THUMB_MAP = Object.freeze({
-    "U":  { next: "U", regrip: false },
-    "D":  { next: "D", regrip: false },
-    "F":  { next: "F", regrip: true },
-    "Bu": { next: "F", regrip: true },
-    "Bd": { next: "F", regrip: true },
-});
+/** @param {ThumbPosition} pos */
+const isPivot = (pos) => pos === "U" || pos === "D";
+
+/** @param {ThumbPosition} pos */
+const isBack = (pos) => pos === "Bu" || pos === "Bd";
 
 /**
- * Splits a GripState string into its two ThumbPosition components
+ * Shifts a thumb position along Bd <-> D <-> F <-> U <-> Bu, or returns null if out of range.
+ * @param {ThumbPosition} pos
+ * @param {number} delta
+ * @returns {ThumbPosition | null}
+ */
+function shiftThumb(pos, delta) {
+    return THUMB_POSITIONS[THUMB_POSITIONS.indexOf(pos) + delta] ?? null;
+}
+
+/**
+ * Splits a GripState string into its two ThumbPosition components.
  * @param {GripState} grip
  * @returns {[ThumbPosition, ThumbPosition]}
  */
@@ -188,33 +153,18 @@ export function splitGrip(grip) {
     return /** @type {[ThumbPosition, ThumbPosition]} */ (grip.split(" "));
 }
 
-/** @type {RegripDistanceCache} */
-const REGRIP_DIST_CACHE = Object.freeze((() => {
-    const cache = /** @type {RegripDistanceCache} */ ({});
-    for (const g1 of ALL_GRIPS) {
-        cache[g1] = /** @type {RegripDistanceCacheRow} */ ({});
-        const [l1, r1] = splitGrip(g1);
-        const pL1 = THUMB_POSITIONS.indexOf(l1);
-        const pR1 = THUMB_POSITIONS.indexOf(r1);
-        for (const g2 of ALL_GRIPS) {
-            const [l2, r2] = splitGrip(g2);
-            const lDist = Math.abs(pL1 - THUMB_POSITIONS.indexOf(l2));
-            const rDist = Math.abs(pR1 - THUMB_POSITIONS.indexOf(r2));
-            cache[g1][g2] = lDist + rDist;
-        }
-    }
-    return cache;
-})());
-
 /**
- * Calculates the chain step distance between two grip states along Bd <-> D <-> F <-> U <-> Bu
- * @param {GripState} fromGrip 
- * @param {GripState} toGrip 
+ * Calculates the chain step distance between two grip states along Bd <-> D <-> F <-> U <-> Bu.
+ * @param {GripState} fromGrip
+ * @param {GripState} toGrip
  * @returns {number}
  */
 export function computeRegripDistance(fromGrip, toGrip) {
     if (!fromGrip || !toGrip || fromGrip === toGrip) return 0;
-    return REGRIP_DIST_CACHE[fromGrip]?.[toGrip] ?? Infinity;
+    const [l1, r1] = splitGrip(fromGrip);
+    const [l2, r2] = splitGrip(toGrip);
+    return Math.abs(THUMB_POSITIONS.indexOf(l1) - THUMB_POSITIONS.indexOf(l2))
+        + Math.abs(THUMB_POSITIONS.indexOf(r1) - THUMB_POSITIONS.indexOf(r2));
 }
 
 /**
@@ -224,144 +174,95 @@ export function computeRegripDistance(fromGrip, toGrip) {
  * @returns {{ nextL: ThumbPosition, nextR: ThumbPosition, regripL: boolean, regripR: boolean }}
  */
 function resolveY2(l, r) {
-    const isPivotL = l === "U" || l === "D";
-    const isPivotR = r === "U" || r === "D";
-    const isBackL = l === "Bu" || l === "Bd";
-    const isBackR = r === "Bu" || r === "Bd";
-    const isFrontL = l === "F";
-    const isFrontR = r === "F";
+    const pivotL = isPivot(l), pivotR = isPivot(r);
+    const backL = isBack(l), backR = isBack(r);
 
     // Dual vertical pivot (U/D)
-    if (isPivotL && isPivotR) return { nextL: l, nextR: r, regripL: false, regripR: false };
-
+    if (pivotL && pivotR) return { nextL: l, nextR: r, regripL: false, regripR: false };
     // F <-> B continuous swap (preserves Bu vs Bd)
-    if (isFrontL && isBackR) return { nextL: r, nextR: "F", regripL: false, regripR: false };
-    if (isBackL && isFrontR) return { nextL: "F", nextR: l, regripL: false, regripR: false };
-
+    if (l === "F" && backR) return { nextL: r, nextR: "F", regripL: false, regripR: false };
+    if (backL && r === "F") return { nextL: "F", nextR: l, regripL: false, regripR: false };
     // One pivot + Back riding to Front
-    if (isPivotL && isBackR) return { nextL: l, nextR: "F", regripL: false, regripR: false };
-    if (isBackL && isPivotR) return { nextL: "F", nextR: r, regripL: false, regripR: false };
-
+    if (pivotL && backR) return { nextL: l, nextR: "F", regripL: false, regripR: false };
+    if (backL && pivotR) return { nextL: "F", nextR: r, regripL: false, regripR: false };
     // Both thumbs on back (one rides to F, one regrips to F)
-    if (isBackL && isBackR) return { nextL: "F", nextR: "F", regripL: false, regripR: true };
-
+    if (backL && backR) return { nextL: "F", nextR: "F", regripL: false, regripR: true };
     // Single pivot (other releases to F)
-    if (isPivotL) return { nextL: l, nextR: "F", regripL: false, regripR: true };
-    if (isPivotR) return { nextL: "F", nextR: r, regripL: true, regripR: false };
-
-    // Default (both release to F)
+    if (pivotL) return { nextL: l, nextR: "F", regripL: false, regripR: true };
+    if (pivotR) return { nextL: "F", nextR: r, regripL: true, regripR: false };
+    // Both release to F
     return { nextL: "F", nextR: "F", regripL: true, regripR: true };
 }
 
 /**
- * Programmatically computes the transition (next grip, fingertrick, and regrip factor) for a y rotation.
- * @param {GripState} grip - Starting grip state (e.g. "F F", "U D", "F Bu")
- * @param {RotationStr} rotKey - "y" | "y'" | "y2" | "y2'"
+ * Resolves a quarter-turn Y rotation (y / y'): U/D thumbs pivot in place, others regrip to F.
+ * @param {ThumbPosition} l
+ * @param {ThumbPosition} r
+ * @returns {{ nextL: ThumbPosition, nextR: ThumbPosition, regripL: boolean, regripR: boolean }}
+ */
+function resolveY90(l, r) {
+    const pivotL = isPivot(l);
+    const pivotR = isPivot(r);
+    return {
+        nextL: pivotL ? l : "F",
+        nextR: pivotR ? r : "F",
+        regripL: !pivotL,
+        regripR: !pivotR,
+    };
+}
+
+/**
+ * Computes the transition for a full-cube X, Y, or Z rotation.
+ * @param {GripState} grip
+ * @param {RotationStr} rotKey
  * @returns {Transition | null}
  */
-export function computeYTransition(grip, rotKey) {
-    if (!grip) return null;
+function computeRotationTransition(grip, rotKey) {
     const [l, r] = splitGrip(grip);
-
-    /** @type {ThumbPosition} */
-    let nextL;
-    /** @type {ThumbPosition} */
-    let nextR;
-    let regripL = false;
-    let regripR = false;
-
-    if (rotKey === "y" || rotKey === "y'") {
-        const mL = Y90_THUMB_MAP[l];
-        const mR = Y90_THUMB_MAP[r];
-        nextL = mL.next;
-        nextR = mR.next;
-        regripL = mL.regrip;
-        regripR = mR.regrip;
-    } else {
-        ({ nextL, nextR, regripL, regripR } = resolveY2(l, r));
-    }
-
+    const isQuarter = !rotKey.includes("2");
     /** @type {Fingertrick} */
-    const type = (rotKey === "y" || rotKey === "y'") ? "rotation" : "rotation_double";
+    const type = isQuarter ? "rotation" : "rotation_double";
 
-    // Regrip factor: 1.0 (full regrip) if both hands lift, 0.5 (half regrip) if one hand lifts, 0 if pure pivot
-    let regripFactor = 0;
-    if (regripL && regripR) {
-        regripFactor = 1.0;
-    } else if (regripL || regripR) {
-        regripFactor = 0.5;
+    if (rotKey[0] === "x") {
+        const delta = X_ROTATION_DELTAS[rotKey];
+        const nextL = shiftThumb(l, delta);
+        const nextR = shiftThumb(r, delta);
+        return nextL && nextR ? { next: `${nextL} ${nextR}`, type } : null;
     }
 
-    const nextGrip = /** @type {GripState} */ (`${nextL} ${nextR}`);
-    return { next: nextGrip, type, regripFactor };
+    if (rotKey[0] === "y") {
+        const { nextL, nextR, regripL, regripR } = isQuarter ? resolveY90(l, r) : resolveY2(l, r);
+        return { next: `${nextL} ${nextR}`, type, regripFactor: (Number(regripL) + Number(regripR)) * 0.5 };
+    }
+
+    // Z rotation requires neither thumb on U/D
+    return isPivot(l) || isPivot(r) ? null : { next: grip, type };
 }
 
 /**
  * Calculates the resulting grip state after performing a fingertrick action.
- * @param {GripState} grip 
- * @param {Fingertrick} ft 
+ * @param {GripState} grip
+ * @param {Fingertrick} ft
  * @returns {GripState | null}
  */
-export function applyFingertrick(grip, ft) {
-    if (!grip || !ft) return null;
-    const [l, r] = splitGrip(grip);
-    if (ft.startsWith("right_")) {
-        const action = /** @type {FingerAction} */ (ft.slice(6));
-        const trans = WRIST_TRANSITIONS[action];
-        if (!trans) return grip;
-        const nextR = trans[r];
-        return nextR ? /** @type {GripState} */ (`${l} ${nextR}`) : null;
-    } else if (ft.startsWith("left_")) {
-        const action = /** @type {FingerAction} */ (ft.slice(5));
-        const trans = WRIST_TRANSITIONS[action];
-        if (!trans) return grip;
-        const nextL = trans[l];
-        return nextL ? /** @type {GripState} */ (`${nextL} ${r}`) : null;
-    }
-    return grip;
-}
+function applyFingertrick(grip, ft) {
+    const isRight = ft.startsWith("right_");
+    const isLeft = !isRight && ft.startsWith("left_");
+    if (!isRight && !isLeft) return grip;
 
-/**
- * Computes the transition for a full-cube X rotation.
- * @param {GripState} grip 
- * @param {RotationStr} rotKey 
- * @returns {Transition | null}
- */
-export function computeXTransition(grip, rotKey) {
-    const action = X_ROTATION_ACTIONS[rotKey];
-    if (!action) return null;
-    const trans = WRIST_TRANSITIONS[action];
-    if (!trans) return null;
-    const [l, r] = splitGrip(grip);
-    const nextL = trans[l];
-    const nextR = trans[r];
-    if (!nextL || !nextR) return null;
-    const type = (rotKey === "x" || rotKey === "x'") ? "rotation" : "rotation_double";
-    return { next: /** @type {GripState} */ (`${nextL} ${nextR}`), type };
-}
+    const delta = WRIST_DELTAS[ft.slice(isRight ? 6 : 5)];
+    if (delta === undefined) return grip;
 
-/**
- * Computes the transition for a full-cube Z rotation.
- * @param {GripState} grip 
- * @param {RotationStr} rotKey 
- * @returns {Transition | null}
- */
-export function computeZTransition(grip, rotKey) {
     const [l, r] = splitGrip(grip);
-    const isFBL = l === "F" || l === "Bu" || l === "Bd";
-    const isFBR = r === "F" || r === "Bu" || r === "Bd";
-    if (!isFBL || !isFBR) return null;
-    const type = (rotKey === "z" || rotKey === "z'") ? "rotation" : "rotation_double";
-    return { next: grip, type };
+    const next = shiftThumb(isRight ? r : l, delta);
+    if (!next) return null;
+    return isRight ? `${l} ${next}` : `${next} ${r}`;
 }
-
-/** Exclusive upper bound for cube size and slice count, used to pack step keys */
-const MAX_CUBE_SIZE = 1024;
 
 export class ExecutionEvaluator {
     /**
-     * @param {CostConfig} config 
-     * @param {TransitionConfig} transitions 
+     * @param {CostConfig} config
+     * @param {TransitionConfig} transitions
      */
     constructor(config, transitions) {
         /** @type {CostConfig} */
@@ -374,11 +275,8 @@ export class ExecutionEvaluator {
         this.gripIndexes = new Map(this.allGripKeys.map((grip, i) => [grip, i]));
         /** @type {TransitionCache} Cache for transitions */
         this.transitionCache = this.initTransitionCache();
-        // Step costs depend only on the fixed config, so they can be memoized per evaluator
-        /** @type {Map<number, ExecutionStep | null>} */
-        this.directStepCache = new Map();
-        /** @type {Map<number, ExecutionStep[]>} */
-        this.regripOptionsCache = new Map();
+        /** @type {Map<string, ExecutionStep[]>} Cross-run cache for evaluated step options */
+        this.stepOptionsCache = new Map();
     }
 
     /**
@@ -392,20 +290,6 @@ export class ExecutionEvaluator {
     }
 
     /**
-     * Packs a grip and everything about a move that affects its step costs into a single number.
-     * @param {GripState} grip
-     * @param {Move} move
-     * @param {number | null} cubeSize
-     * @returns {number}
-     */
-    getStepKey(grip, move, cubeSize) {
-        const alphaIndex = ALPHA_INDEXES[move.alpha];
-        const modifiers = (Number(move.isPrime) * 2 + Number(move.isDouble)) * 2 + Number(move.isInvertedSlice);
-        const sliceKey = (move.sliceNum * MAX_CUBE_SIZE) + (cubeSize ?? 0);
-        return ((this.getGripIndex(grip) * ALPHA_COUNT + alphaIndex) * 8 + modifiers) * MAX_CUBE_SIZE ** 2 + sliceKey;
-    }
-
-    /**
      * Pre-computes transition objects for fast O(1) lookups during optimization.
      * @returns {TransitionCache}
      */
@@ -414,9 +298,8 @@ export class ExecutionEvaluator {
         const cache = /** @type {TransitionCache} */ ({});
         if (!this.transitions) return cache;
 
-        const rightConfig = this.transitions.right;
-        const leftConfig = this.transitions.left;
-        const handedness = this.config.general.handedness;
+        const { right: rightConfig, left: leftConfig } = this.transitions;
+        const { handedness } = this.config.general;
         const ftCosts = this.config.fingertrick;
 
         for (const grip of this.allGripKeys) {
@@ -424,19 +307,20 @@ export class ExecutionEvaluator {
             const cacheRow = {};
             const [l, r] = splitGrip(grip);
 
-            const rMoves = rightConfig ? rightConfig[r] : null;
-            const lMovesRaw = rightConfig ? rightConfig[l] : null;
-            const lCustomMoves = leftConfig ? leftConfig[l] : null;
+            const rMoves = rightConfig?.[r];
+            const lMovesRaw = rightConfig?.[l];
+            const lCustomMoves = leftConfig?.[l];
 
-            // Resolve left-hand moves: if leftConfig has an override, use it; otherwise mirror from lMovesRaw
+            // Resolve left-hand moves: use explicit leftConfig override if present, else mirror from rightConfig
             /** @type {Partial<Record<MoveKey, Fingertrick | null>>} */
             const lMoves = {};
             if (lMovesRaw) {
                 for (const moveKey in lMovesRaw) {
                     const key = /** @type {MoveKey} */ (moveKey);
                     const mirroredMove = Move.MIRROR_MOVE_MAP[key] ?? key;
-                    if (lCustomMoves && lCustomMoves[mirroredMove] !== undefined) {
-                        lMoves[mirroredMove] = lCustomMoves[mirroredMove];
+                    const custom = lCustomMoves?.[mirroredMove];
+                    if (custom !== undefined) {
+                        lMoves[mirroredMove] = custom;
                     } else {
                         const ft = lMovesRaw[key];
                         lMoves[mirroredMove] = ft ? mirrorRightFingertrick(ft) : null;
@@ -444,19 +328,16 @@ export class ExecutionEvaluator {
                 }
             }
 
-            // Union of move keys from both hands
             /** @type {Set<MoveKey>} */
             const allMoveKeys = new Set(/** @type {MoveKey[]} */ ([
                 ...Object.keys(lMoves),
-                ...(rMoves ? Object.keys(rMoves) : [])
+                ...(rMoves ? Object.keys(rMoves) : []),
             ]));
 
             for (const key of allMoveKeys) {
                 const lFt = lMoves[key];
-                const rFt = rMoves ? rMoves[key] : null;
-
-                /** @type {Fingertrick | null | undefined} */
-                let selectedFt = null;
+                const rFt = rMoves?.[key];
+                let selectedFt = rFt || lFt;
                 if (lFt && rFt) {
                     const lCost = ftCosts[lFt] ?? 0;
                     const rCost = ftCosts[rFt] ?? 0;
@@ -467,34 +348,16 @@ export class ExecutionEvaluator {
                     } else {
                         selectedFt = handedness === "left" ? lFt : rFt;
                     }
-                } else {
-                    selectedFt = rFt || lFt;
                 }
-
                 if (!selectedFt) continue;
+
                 const nextGrip = applyFingertrick(grip, selectedFt);
                 if (nextGrip) cacheRow[key] = { next: nextGrip, type: selectedFt };
             }
 
-            // Full-cube X rotations
-            for (const rotKey of ["x", "x'", "x2", "x2'"]) {
-                const key = /** @type {RotationStr} */ (rotKey);
-                const trans = computeXTransition(grip, key);
-                if (trans) cacheRow[key] = trans;
-            }
-
-            // Full-cube Y rotations
-            for (const rotKey of ["y", "y'", "y2", "y2'"]) {
-                const key = /** @type {RotationStr} */ (rotKey);
-                const trans = computeYTransition(grip, key);
-                if (trans) cacheRow[key] = trans;
-            }
-
-            // Full-cube Z rotations
-            for (const rotKey of ["z", "z'", "z2", "z2'"]) {
-                const key = /** @type {RotationStr} */ (rotKey);
-                const trans = computeZTransition(grip, key);
-                if (trans) cacheRow[key] = trans;
+            for (const rotKey of ROTATION_KEYS) {
+                const trans = computeRotationTransition(grip, rotKey);
+                if (trans) cacheRow[rotKey] = trans;
             }
 
             cache[grip] = cacheRow;
@@ -504,8 +367,8 @@ export class ExecutionEvaluator {
     }
 
     /**
-     * @param {GripState} grip 
-     * @param {MoveKey | RotationStr} moveKey 
+     * @param {GripState} grip
+     * @param {MoveKey | RotationStr} moveKey
      * @returns {Transition | null}
      */
     getTransition(grip, moveKey) {
@@ -513,7 +376,7 @@ export class ExecutionEvaluator {
     }
 
     /**
-     * @param {Transition} transition 
+     * @param {Transition} transition
      * @param {Move} move
      * @param {number | null} [cubeSize=null]
      * @param {GripState} [regripFromGrip] Optional starting grip if a regrip occurred before this move
@@ -523,7 +386,6 @@ export class ExecutionEvaluator {
     computeCost(transition, move, cubeSize = null, regripFromGrip, outDetails) {
         if (!transition) return Infinity;
 
-        let added = 0;
         let regripCost = 0;
         if (transition.regripFactor !== undefined) {
             regripCost = transition.regripFactor * (this.config.general.regrip ?? 0);
@@ -533,19 +395,13 @@ export class ExecutionEvaluator {
             const distance = computeRegripDistance(regripFromGrip, transition.regripPrompt || transition.next);
             regripCost = (this.config.general.regrip ?? 0) + distance * (this.config.general.regripPerStep ?? 0);
         }
-        added += regripCost;
 
         const gripCost = this.config.grip[transition.next] ?? 0;
-        added += gripCost;
-
         const ftType = /** @type {Fingertrick} */ (transition.type);
         const ftCost = (ftType && this.config.fingertrick[ftType]) ?? 0;
         const totalFtCost = this.config.general.perSliceFingertrick ? move.getPhysicalSlices(cubeSize) * ftCost : ftCost;
-        added += totalFtCost;
-
         const alphaKey = /** @type {FaceStr} */ (move.isInvertedSlice ? move.alpha.toLowerCase() : move.alpha);
         const alphaCost = this.config.alpha[alphaKey] ?? 0;
-        added += alphaCost;
 
         if (outDetails) {
             outDetails.regrip = regripCost;
@@ -554,87 +410,59 @@ export class ExecutionEvaluator {
             outDetails.alpha = alphaCost;
         }
 
-        return added;
+        return regripCost + gripCost + totalFtCost + alphaCost;
     }
 
     /**
-     * Evaluates direct execution of a move from a given grip.
-     * @param {GripState} grip 
-     * @param {Move} move 
-     * @param {number | null} [cubeSize=null] 
-     * @returns {ExecutionStep | null}
-     */
-    getDirectStep(grip, move, cubeSize = null) {
-        const cacheKey = this.getStepKey(grip, move, cubeSize);
-        const cached = this.directStepCache.get(cacheKey);
-        if (cached !== undefined) return cached;
-
-        const transition = this.getTransition(grip, move.toKey());
-        const step = transition ? { transition, nextGrip: transition.next, cost: this.computeCost(transition, move, cubeSize) } : null;
-        this.directStepCache.set(cacheKey, step);
-        return step;
-    }
-
-    /**
-     * Evaluates available candidate regrips to execute a move from a given grip.
-     * Returns candidate steps sorted by lowest step cost, bounded by limit.
-     * @param {GripState} currentGrip 
-     * @param {Move} move 
-     * @param {number | null} [cubeSize=null] 
-     * @param {number} [limit=Infinity] Maximum number of options to return
+     * Evaluates ways to execute a move from a grip: directly, and/or after a regrip.
+     * Results are cached per evaluator since costs depend only on the fixed config.
+     * @param {GripState} currentGrip
+     * @param {Move} move
+     * @param {number | null} [cubeSize=null]
+     * @param {boolean} [searchRegrips=false] Whether to include regrip options even when a direct transition exists
+     * @param {number} [maxRegripBranches=2] Maximum number of regrip options to include
      * @returns {ExecutionStep[]}
      */
-    getRegripOptions(currentGrip, move, cubeSize = null, limit = Infinity) {
-        if (limit <= 0) return [];
-
-        const cacheKey = this.getStepKey(currentGrip, move, cubeSize) * (this.allGripKeys.length + 1) + Math.min(limit, this.allGripKeys.length);
-        const cached = this.regripOptionsCache.get(cacheKey);
+    getStepOptions(currentGrip, move, cubeSize = null, searchRegrips = false, maxRegripBranches = 2) {
+        const movedKey = move.toKey();
+        const cacheKey = `${currentGrip}|${movedKey}|${Number(move.isInvertedSlice)}|${move.sliceNum}|${cubeSize}|${Number(searchRegrips)}|${maxRegripBranches}`;
+        const cached = this.stepOptionsCache.get(cacheKey);
         if (cached) return cached;
 
-        const movedKey = move.toKey();
-        const baseRegrip = this.config.general.regrip ?? 0;
-        const regripPerStep = this.config.general.regripPerStep ?? 0;
-        const distRow = REGRIP_DIST_CACHE[currentGrip];
-
         /** @type {ExecutionStep[]} */
-        const topK = [];
-
-        for (let j = 0; j < this.allGripKeys.length; j++) {
-            const targetGrip = this.allGripKeys[j];
-            if (targetGrip === currentGrip) continue;
-
-            const targetTrans = this.getTransition(targetGrip, movedKey);
-            if (!targetTrans) continue;
-
-            const dist = distRow ? (distRow[targetGrip] ?? 0) : computeRegripDistance(currentGrip, targetGrip);
-            const rCost = baseRegrip + dist * regripPerStep;
-            /** @type {Transition} */
-            const regripTrans = {
-                next: targetTrans.next,
-                type: targetTrans.type,
-                regripFrom: currentGrip,
-                regripPrompt: targetGrip,
-                regripCost: rCost
-            };
-            const stepCost = this.computeCost(regripTrans, move, cubeSize, currentGrip);
-
-            if (topK.length < limit || stepCost < topK[topK.length - 1].cost) {
-                /** @type {ExecutionStep} */
-                const step = {
-                    transition: regripTrans,
-                    nextGrip: targetTrans.next,
-                    cost: stepCost
-                };
-                let insertIdx = topK.length;
-                while (insertIdx > 0 && topK[insertIdx - 1].cost > stepCost) {
-                    insertIdx--;
-                }
-                topK.splice(insertIdx, 0, step);
-                if (topK.length > limit) topK.pop();
-            }
+        const steps = [];
+        const directTrans = this.getTransition(currentGrip, movedKey);
+        if (directTrans) {
+            steps.push({ transition: directTrans, nextGrip: directTrans.next, cost: this.computeCost(directTrans, move, cubeSize) });
         }
 
-        this.regripOptionsCache.set(cacheKey, topK);
-        return topK;
+        if ((!directTrans || searchRegrips) && maxRegripBranches > 0) {
+            const baseRegrip = this.config.general.regrip ?? 0;
+            const regripPerStep = this.config.general.regripPerStep ?? 0;
+            /** @type {ExecutionStep[]} */
+            const regrips = [];
+
+            for (const targetGrip of this.allGripKeys) {
+                if (targetGrip === currentGrip) continue;
+                const targetTrans = this.getTransition(targetGrip, movedKey);
+                if (!targetTrans) continue;
+
+                /** @type {Transition} */
+                const transition = {
+                    next: targetTrans.next,
+                    type: targetTrans.type,
+                    regripFrom: currentGrip,
+                    regripPrompt: targetGrip,
+                    regripCost: baseRegrip + computeRegripDistance(currentGrip, targetGrip) * regripPerStep,
+                };
+                regrips.push({ transition, nextGrip: targetTrans.next, cost: this.computeCost(transition, move, cubeSize, currentGrip) });
+            }
+
+            regrips.sort((a, b) => a.cost - b.cost);
+            steps.push(...regrips.slice(0, maxRegripBranches));
+        }
+
+        this.stepOptionsCache.set(cacheKey, steps);
+        return steps;
     }
 }

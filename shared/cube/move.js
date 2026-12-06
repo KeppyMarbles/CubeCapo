@@ -1,4 +1,3 @@
-import { ScrambleParser } from "./parser.js";
 /** @import { Transition } from "./evaluator.js" */
 /** @import { Orientation } from "./util.js" */
 
@@ -10,8 +9,8 @@ import { ScrambleParser } from "./parser.js";
 /** @typedef {`${FaceStr | MiddleStr}${ModifierStr}`} MoveKey */
 /** @typedef {`${FaceStr | MiddleStr | WideFaceStr}${"w" | ""}${ModifierStr}`} MoveStr */
 /** @typedef {`${AxisStr}${ModifierStr}`} RotationStr */
-/** @typedef {Record<RotationStr, Record<FaceStr | AxisStr, FaceStr | AxisStr>>} TranspositionMap */
-/** @typedef {Readonly<Record<string, FaceStr | AxisStr>>} FacePermutation The net effect of a sequence of rotations on move faces */
+/** @typedef {Record<RotationStr, Record<FaceStr, FaceStr>>} TranspositionMap */
+/** @typedef {Readonly<Record<string, FaceStr>>} FacePermutation The net effect of a sequence of rotations on move faces */
 
 export class Move {
     /** @type {readonly FaceStr[]} */
@@ -59,18 +58,12 @@ export class Move {
     }));
 
     /** @type {TranspositionMap} */
-    static INV_TRANSPOSITIONS = Object.freeze((() => {
-        /** @type {Record<string, Record<string, string>>} */
-        const inv = {};
-        for (const rotKey in Move.TRANSPOSITIONS) {
-            const key = /** @type {RotationStr} */ (rotKey);
-            inv[key] = {};
-            for (const [from, to] of Object.entries(Move.TRANSPOSITIONS[key])) {
-                inv[key][to] = from;
-            }
-        }
-        return /** @type {TranspositionMap} */ (inv);
-    })());
+    static INV_TRANSPOSITIONS = Object.freeze(/** @type {TranspositionMap} */ (
+        Object.fromEntries(Object.entries(Move.TRANSPOSITIONS).map(([rotKey, map]) => [
+            rotKey,
+            Object.fromEntries(Object.entries(map).map(([from, to]) => [to, from])),
+        ]))
+    ));
 
     /** @type {Partial<Record<MoveKey, RotationStr>>} */
     static WIDE_ROTATIONS = Object.freeze({
@@ -97,27 +90,20 @@ export class Move {
     });
 
     /** @type {Record<FaceStr, FaceStr>} */
-    static WIDE_EQUIVALENTS = Object.freeze({
-        R: 'L',
-        L: 'R',
-        U: 'D',
-        D: 'U',
-        F: 'B',
-        B: 'F'
-    });
+    static WIDE_EQUIVALENTS = Object.freeze({ R: "L", L: "R", U: "D", D: "U", F: "B", B: "F" });
 
     /** @type {readonly ModifierStr[]} */
     static MODIFIERS = Object.freeze(["", "'", "2", "2'"]);
 
     /**
      * Transposes an orientation object in-place according to a given cube rotation string.
-     * @param {Orientation} orientation 
-     * @param {RotationStr} rotKey 
+     * @param {Orientation} orientation
+     * @param {RotationStr} rotKey
      * @returns {Orientation}
      */
     static transposeOrientation(orientation, rotKey) {
-        if (!rotKey || !Move.TRANSPOSITIONS[rotKey]) return orientation;
-        const trans = Move.TRANSPOSITIONS[rotKey];
+        const trans = rotKey && Move.TRANSPOSITIONS[rotKey];
+        if (!trans) return orientation;
         orientation.up = /** @type {FaceStr} */ (trans[orientation.up] || orientation.up);
         orientation.front = /** @type {FaceStr} */ (trans[orientation.front] || orientation.front);
         return orientation;
@@ -134,68 +120,42 @@ export class Move {
      */
     constructor(alpha = "R", isPrime = false, isDouble = false, isRotation = false, isInvertedSlice = false, isMiddle = false, sliceNum = 0) {
         /** @type {FaceStr | AxisStr | MiddleStr} */
-        this.alpha = alpha; 
-        /** @type {boolean} */ 
-        this.isPrime = isPrime; 
-        /** @type {boolean} */ 
+        this.alpha = alpha;
+        /** @type {boolean} */
+        this.isPrime = isPrime;
+        /** @type {boolean} */
         this.isDouble = isDouble;
-        /** @type {boolean} */ 
+        /** @type {boolean} */
         this.isInvertedSlice = isInvertedSlice;
-        /** @type {boolean} */ 
+        /** @type {boolean} */
         this.isRotation = isRotation;
-        /** @type {boolean} */ 
+        /** @type {boolean} */
         this.isMiddle = isMiddle;
-        /** @type {number} */ 
+        /** @type {number} */
         this.sliceNum = sliceNum;
         /** @type {Transition | null} */
         this.transition = null;
     }
 
     /**
-     * @param {boolean} [wedgeNotation]
-     * @param {number | null} [cubeSize]
+     * @param {boolean} [wedgeNotation=false]
+     * @param {number | null} [cubeSize=null]
      * @returns {string}
      */
     toString(wedgeNotation = false, cubeSize = null) {
-        let s = "";
         const resolvedSize = cubeSize ?? 3;
+        let s;
 
         if (this.isRotation) {
-            s += this.alpha.toLowerCase();
+            s = this.alpha.toLowerCase();
         } else {
             const physicalSlices = this.getPhysicalSlices(resolvedSize);
-
-            let prefix = "";
-            let face = this.alpha.toUpperCase();
-            let suffix = "";
-
-            if (wedgeNotation) {
-                if (physicalSlices > 1) {
-                    prefix = physicalSlices > 2 ? physicalSlices.toString() : "";
-                    suffix = "w";
-                }
-            } else {
-                if (physicalSlices * 2 > resolvedSize && physicalSlices < resolvedSize) {
-                    face = face.toLowerCase();
-                    const invertedSlices = resolvedSize - physicalSlices;
-                    
-                    if (invertedSlices === 1) {
-                        suffix = "";
-                    } else if (invertedSlices === 2) {
-                        suffix = "w";
-                    } else {
-                        prefix = invertedSlices.toString();
-                        suffix = "w";
-                    }
-                } else {
-                    if (physicalSlices > 1) {
-                        prefix = physicalSlices > 2 ? physicalSlices.toString() : "";
-                        suffix = "w";
-                    }
-                }
-            }
-            
-            s += `${prefix}${face}${suffix}`;
+            const isInverted = !wedgeNotation && physicalSlices * 2 > resolvedSize && physicalSlices < resolvedSize;
+            const count = isInverted ? resolvedSize - physicalSlices : physicalSlices;
+            const face = isInverted ? this.alpha.toLowerCase() : this.alpha.toUpperCase();
+            const prefix = count > 2 ? String(count) : "";
+            const suffix = count > 1 ? "w" : "";
+            s = `${prefix}${face}${suffix}`;
         }
 
         if (this.isDouble) s += "2";
@@ -214,61 +174,47 @@ export class Move {
     }
 
     /**
-     * Update this move to its equivalent after a rotation is performed
-     * @param {RotationStr} string 
+     * Update this move to its equivalent after a rotation is performed.
+     * @param {RotationStr} rotKey
      */
-    transpose(string) {
-        this.alpha = Move.TRANSPOSITIONS[string][/** @type {FaceStr} */ (this.alpha)]; // TODO isMiddle?
+    transpose(rotKey) {
+        this.alpha = Move.TRANSPOSITIONS[rotKey][/** @type {FaceStr} */ (this.alpha)];
     }
 
     /**
-     * Update this move to its equivalent after all rotations in a face permutation are performed
-     * @param {FacePermutation | null} permutation 
+     * Update this move to its equivalent after all rotations in a face permutation are performed.
+     * @param {FacePermutation | null} permutation
      */
     transposeWith(permutation) {
         if (permutation) this.alpha = permutation[this.alpha];
     }
 
     /**
-     * Update this move to its inverse equivalent when removing a rotation
-     * @param {RotationStr} string 
+     * Update this move to its inverse equivalent when removing a rotation.
+     * @param {RotationStr} rotKey
      */
-    transposeInverse(string) {
-        this.alpha = Move.INV_TRANSPOSITIONS[string][/** @type {FaceStr} */ (this.alpha)]; // TODO isMiddle?
+    transposeInverse(rotKey) {
+        this.alpha = Move.INV_TRANSPOSITIONS[rotKey][/** @type {FaceStr} */ (this.alpha)];
     }
 
     /**
      * Calculates the actual physical number of slices being turned.
-     * @param {number | null} [cubeSize] - The dimensions of the cube (e.g., 3 for 3x3x3, or null for 3x3 default)
-     * @returns {number} The number of slices affected by the move
+     * @param {number | null} [cubeSize=null] Cube dimension (e.g. 3 for 3x3x3, or null for 3x3 default)
+     * @returns {number}
      */
-    getPhysicalSlices(cubeSize = null) {        
+    getPhysicalSlices(cubeSize = null) {
         const resolvedSize = cubeSize ?? 3;
         const parsedSliceNum = this.sliceNum || 1;
         return this.isInvertedSlice ? (resolvedSize - parsedSliceNum) : parsedSliceNum;
     }
 
     /**
-     * Copies properties from a target Move instance into this move.
-     * @param {Move} target
-     */
-    copy(target) {
-        this.alpha = target.alpha;
-        this.isPrime = target.isPrime;
-        this.isDouble = target.isDouble;
-        this.isInvertedSlice = target.isInvertedSlice;
-        this.isRotation = target.isRotation;
-        this.isMiddle = target.isMiddle;
-        this.sliceNum = target.sliceNum;
-        this.transition = target.transition ? target.transition : null;
-        return this;
-    }
-
-    /**
      * Creates a new Move instance cloned from this move.
      */
     clone() {
-        return new Move().copy(this);
+        const copy = new Move(this.alpha, this.isPrime, this.isDouble, this.isRotation, this.isInvertedSlice, this.isMiddle, this.sliceNum);
+        copy.transition = this.transition;
+        return copy;
     }
 
     /**
@@ -284,32 +230,26 @@ export class Move {
      * @param {{ faceMoves?: Move[], rotation?: RotationStr | null }} [target] Optional target container
      */
     decompose(target = {}) {
-        const rotation = this.getAssociatedRotation();
-        target.rotation = rotation;
+        target.rotation = this.getAssociatedRotation();
+        target.faceMoves = target.faceMoves ?? [];
+        target.faceMoves.length = 0;
 
-        if (!target.faceMoves) {
-            target.faceMoves = [];
-        } else {
-            target.faceMoves.length = 0;
-        }
-
-        if (this.isRotation) {
-            return target;
-        }
+        if (this.isRotation) return target;
 
         if (this.isMiddle) {
             const keys = Move.DECOMPOSED_FACE_MOVES[this.toKey()];
             if (keys) {
-                for (let i = 0; i < keys.length; i++) {
-                    target.faceMoves.push(ScrambleParser.parse(keys[i]).moves[0]);
+                for (const key of keys) {
+                    const face = /** @type {FaceStr} */ (key[0]);
+                    target.faceMoves.push(new Move(face, key.includes("'"), key.includes("2"), false, false, false, 1));
                 }
                 return target;
-            }            
+            }
         }
 
         if (this.isInvertedSlice) {
             const oppFace = Move.WIDE_EQUIVALENTS[/** @type {FaceStr} */ (this.alpha)];
-            if(oppFace) {
+            if (oppFace) {
                 target.faceMoves.push(new Move(oppFace, this.isPrime, this.isDouble, false, false, false, this.sliceNum));
                 return target;
             }
@@ -317,15 +257,6 @@ export class Move {
 
         target.faceMoves.push(this.clone());
         return target;
-    }
-
-    /**
-     * Converts this move in-place to its wide move equivalent.
-     */
-    toWide() {
-        this.alpha = Move.WIDE_EQUIVALENTS[/** @type {FaceStr} */ (this.alpha)] || this.alpha;
-        this.isInvertedSlice = true;
-        return this;
     }
 
     /**
