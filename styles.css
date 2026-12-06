@@ -818,8 +818,61 @@ summary {
   cursor: not-allowed;
 }
 
-/* Fingertrick costs the execution config doesn't use */
-.cost-form label.unused {
+/* Mirrored costs: left and right inputs side by side */
+.cost-pair-header,
+.cost-pair-row {
+  display: grid;
+  grid-template-columns: 112px 1fr 28px 1fr;
+  gap: 8px;
+  align-items: center;
+}
+
+/* Rows named on the left only don't have a label on the right */
+.cost-pairs:not(.side-labels) :is(.cost-pair-header > :last-child, .cost-pair-right-label) {
+  display: none;
+}
+
+/* Rows that name the cost on both sides, like the Execution editor */
+.cost-pairs.side-labels :is(.cost-pair-header, .cost-pair-row) {
+  grid-template-columns: 48px 1fr 28px 1fr 48px;
+}
+
+.cost-pair-header {
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--text-muted);
+  padding: 4px 0;
+  border-bottom: 1px solid var(--border);
+  text-align: center;
+}
+
+.cost-pair-header .cost-pair-title {
+  text-align: left;
+}
+
+.cost-pair-grid {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin: 4px 0 12px;
+}
+
+.cost-pair-row input {
+  width: 100%;
+  max-width: 64px;
+  justify-self: center;
+}
+
+.cost-pair-label {
+  font-size: 12px;
+}
+
+.cost-pair-right-label {
+  padding-left: 4px;
+}
+
+/* Fingertricks the execution config doesn't use */
+.cost-pair-row.unused .cost-pair-label {
   color: color-mix(in srgb, currentColor 40%, transparent);
 }
 

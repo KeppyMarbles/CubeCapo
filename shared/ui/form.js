@@ -1,5 +1,5 @@
 import { ScrambleParser } from "../cube/parser.js";
-import { costToColor } from "./stats.js";
+import { costToColor, formatFingertrick } from "./stats.js";
 import { defaultCostConfiguration, defaultFormatOptions, defaultSearchOptions, defaultScrambleOptions, defaultFingertricks, defaultColorScheme, strategyPresets } from "../defaults.js";
 import { Move } from "../cube/move.js";
 import { THUMB_POSITIONS, RIGHT_FINGERTRICKS, LEFT_FINGERTRICKS, mirrorRightFingertrick, mirrorLeftFingertrick } from "../cube/evaluator.js";
@@ -127,32 +127,25 @@ export async function setupForm(onSubmit, onFormatChange) {
       
         /** @type {Record<string, (key: string) => number>} */
         const columnClassifiers = {
-            "general": () => 0,
             "alpha": (key) => ["x", "y", "z"].includes(key) ? 2 : (key === key.toLowerCase() ? 1 : 0),
-            "grip": (key) => {
-                const firstGrip = key.split(" ")[0];
-                const order = ["F", "U", "D", "Bd", "Bu"];
-                const idx = order.indexOf(firstGrip);
-                return idx !== -1 ? idx : 0;
-            },
-            "fingertrick": (key) => {
-                if (key.startsWith("rotation")) return 2;
-                if (key.startsWith("right_")) return 1;
-                return 0;
-            }
         };
 
         for (const [groupName, groupValue] of Object.entries(initialConfig)) {
             const groupDiv = queryElementOptional(form, `[data-group="${groupName}"]`, HTMLElement);
             if (!groupDiv || typeof groupValue !== "object" || !groupValue) continue;
 
-            const gridDiv = cloneTemplate("costGridTemplate", HTMLDivElement);
-
             const getColumnIndex = columnClassifiers[groupName] || (() => 0);
             /** @type {Map<number, HTMLDivElement>} */
             const colMap = new Map();
 
+            // Costs that have a left/right mirror are edited as linked pairs
+            const pairGroup = COST_PAIR_GROUPS[groupName];
+            const pairedKeys = new Set(pairGroup ? pairGroup.pairs.flatMap(pair => [pair.left, pair.right]) : []);
+            if (pairGroup)
+                groupDiv.appendChild(buildCostPairs(groupName, groupValue, pairGroup));
+
             for (const [key, val] of Object.entries(groupValue)) {
+                if (pairedKeys.has(key)) continue;
                 const colIdx = getColumnIndex(key);
                 if (!colMap.has(colIdx)) {
                     colMap.set(colIdx, cloneTemplate("costColumnTemplate", HTMLDivElement));
@@ -163,7 +156,7 @@ export async function setupForm(onSubmit, onFormatChange) {
                 const isSelect = formTypes[key] === "select";
                 const label = cloneTemplate(isSelect ? "costSelectTemplate" : "costInputTemplate", HTMLLabelElement);
                 // Text goes before the control, which is already inside the label
-                label.prepend(formAlias[key] || key);
+                label.prepend(formAlias[key] || (groupName === "fingertrick" ? formatFingertrick(key, false) : key));
                 label.title = formTitles[key] || "";
 
                 if (isSelect) {
@@ -188,12 +181,15 @@ export async function setupForm(onSubmit, onFormatChange) {
             }
 
             // Append columns sorted by index
-            const sortedIndices = Array.from(colMap.keys()).sort((a, b) => a - b);
-            for (const idx of sortedIndices) {
-                const col = colMap.get(idx);
-                if (col) gridDiv.appendChild(col);
+            if (colMap.size > 0) {
+                const gridDiv = cloneTemplate("costGridTemplate", HTMLDivElement);
+                const sortedIndices = Array.from(colMap.keys()).sort((a, b) => a - b);
+                for (const idx of sortedIndices) {
+                    const col = colMap.get(idx);
+                    if (col) gridDiv.appendChild(col);
+                }
+                groupDiv.appendChild(gridDiv);
             }
-            groupDiv.appendChild(gridDiv);
         }
     }
 
@@ -300,7 +296,7 @@ export async function setupForm(onSubmit, onFormatChange) {
     });
 
     // Controls that edit the active profile; these are disabled for the read-only Default profile
-    const PROFILE_CONTROLS = "#mainTabStrategy :is(input, select, button), #mainTabPenalties :is(input, select, .btn-adjust, .btn-zero), #mainTabFormat :is(input, select)";
+    const PROFILE_CONTROLS = "#mainTabStrategy :is(input, select, button), #mainTabPenalties :is(input, select, .btn-adjust, .btn-zero, .btn-link-toggle:not(.locked)), #mainTabFormat :is(input, select)";
 
     let isReadOnly = false;
 
@@ -312,8 +308,10 @@ export async function setupForm(onSubmit, onFormatChange) {
             const unused = HAND_FINGERTRICKS.has(key) && !used.has(key);
             input.disabled = isReadOnly || unused;
             input.title = unused ? "Not used by the Execution configuration" : "";
-            input.closest("label")?.classList.toggle("unused", unused);
+            input.classList.toggle("unused", unused);
         }
+        for (const row of queryElements(form, '[data-group="fingertrick"] .cost-pair-row', HTMLElement))
+            row.classList.toggle("unused", queryElements(row, "input", HTMLInputElement).every(input => input.classList.contains("unused")));
     };
 
     /** @param {boolean} readOnly */
@@ -701,6 +699,7 @@ export async function setupForm(onSubmit, onFormatChange) {
     form.addEventListener("input", (e) => {
         const target = e.target;
         if (target instanceof HTMLInputElement && target.type === "number") {
+            mirrorLinkedCost(target);
             updateCostInputColors(form);
         }
         handleSettingsChange();
@@ -810,10 +809,18 @@ function addGroupControls(form, groupName, controls) {
             btn.dataset.group = groupName;
             btn.addEventListener('click', () => {
                 const delta = parseFloat(btn.dataset.delta || "0");
+                // A linked pair changes together, so only adjust it once
+                const adjustedRows = new Set();
                 queryElements(form, `[name^="${groupName}."]`, HTMLInputElement).forEach(input => {
                     if (ctrl.targets.includes(input.name.split(".")[1])) {
+                        const row = input.closest(".cost-pair-row");
+                        if (row instanceof HTMLElement && row.dataset.linked === "true") {
+                            if (adjustedRows.has(row)) return;
+                            adjustedRows.add(row);
+                        }
                         const oldVal = parseFloat(input.value) || 0;
                         input.value = String(oldVal + delta);
+                        mirrorLinkedCost(input);
                     }
                 });
                 updateCostInputColors(form);
@@ -825,6 +832,7 @@ function addGroupControls(form, groupName, controls) {
     zeroButton.addEventListener('click', () => {
         queryElements(form, `[name^="${groupName}."]`, HTMLInputElement).forEach(input => {
             input.value = "0";
+            mirrorLinkedCost(input);
         });
         updateCostInputColors(form);
         form.dispatchEvent(new Event("input", { bubbles: true }));
@@ -1053,6 +1061,7 @@ function applyConfig(form, config) {
             else if (el instanceof HTMLInputElement || el instanceof HTMLSelectElement) el.value = String(groupValue);
         }
     }
+    refreshCostLinks(form);
     updateCostInputColors(form);
 }
 
@@ -1066,11 +1075,159 @@ export function drawSearchTime(time) {
 }
 
 /**
- * Canonical Symmetrical Move Pairs for Right and Left hands (all 36 moves)
+ * Shows a link toggle as linked or unlinked
+ * @param {HTMLButtonElement} linkBtn
+ * @param {boolean} isLinked
+ */
+function setLinkIcon(linkBtn, isLinked) {
+    linkBtn.classList.toggle("linked", isLinked);
+    linkBtn.classList.toggle("unlinked", !isLinked);
+    const icon = queryElement(linkBtn, ".icon-svg", HTMLElement);
+    icon.classList.toggle("icon-link", isLinked);
+    icon.classList.toggle("icon-unlink", !isLinked);
+}
+
+/**
+ * Link or unlink the left and right costs of a cost pair
+ * @param {HTMLElement} row
+ * @param {boolean} isLinked
+ */
+function setCostLink(row, isLinked) {
+    row.dataset.linked = String(isLinked);
+    const linkBtn = queryElement(row, ".btn-link-toggle", HTMLButtonElement);
+    setLinkIcon(linkBtn, isLinked);
+    if (row.dataset.locked === "true")
+        linkBtn.title = "This grip has the same thumb position on both hands, so it is its own mirror";
+    else
+        linkBtn.title = isLinked ? "Linked: editing either hand updates both. Click to edit them separately." : "Separate: click to link both hands to the same cost.";
+}
+
+/**
+ * Link every cost pair whose left and right costs match
+ * @param {ParentNode} container
+ */
+function refreshCostLinks(container) {
+    for (const row of queryElements(container, ".cost-pair-row", HTMLElement)) {
+        const left = queryElement(row, ".left-cost", HTMLInputElement);
+        const right = queryElement(row, ".right-cost", HTMLInputElement);
+        // A cost that is its own mirror only has its right input bound to the config
+        if (row.dataset.locked === "true") left.value = right.value;
+        setCostLink(row, row.dataset.locked === "true" || parseFloat(left.value) === parseFloat(right.value));
+    }
+}
+
+/**
+ * Copy an edited cost to the other hand if the pair is linked
+ * @param {HTMLInputElement} input
+ */
+function mirrorLinkedCost(input) {
+    const row = input.closest(".cost-pair-row");
+    if (!(row instanceof HTMLElement) || row.dataset.linked !== "true") return;
+    const other = queryElement(row, input.classList.contains("left-cost") ? ".right-cost" : ".left-cost", HTMLInputElement);
+    other.value = input.value;
+}
+
+/**
+ * @typedef {Object} CostPair
+ * @property {string} left Name of the left hand cost
+ * @property {string} right Name of the right hand cost
+ * @property {string} label Name shown on the left of the row
+ * @property {string} [rightLabel] Name shown on the right of the row, if the group names it on both ends
+ */
+
+/**
+ * @typedef {Object} CostPairGroup
+ * @property {string} title Heading of the label column
+ * @property {"left" | "both"} labelSide Whether the rows are named on the left only, or on both ends
+ * @property {CostPair[]} pairs
+ */
+
+/** Thumb positions in the order they are shown in the Grip tab */
+const GRIP_DISPLAY_ORDER = ["F", "U", "D", "Bd", "Bu"];
+
+/**
+ * Cost groups with a left/right symmetry, by group name. A cost that is its own mirror (a grip with the same thumb position on both hands) gets a row with both inputs always linked.
+ * @type {Record<string, CostPairGroup>}
+ */
+const COST_PAIR_GROUPS = {
+    fingertrick: {
+        title: "Fingertrick",
+        labelSide: "left",
+        pairs: RIGHT_FINGERTRICKS.map(right => ({ left: mirrorRightFingertrick(right), right, label: formatFingertrick(right, false) })),
+    },
+    grip: {
+        title: "Grip",
+        labelSide: "both",
+        pairs: GRIP_DISPLAY_ORDER.flatMap((a, i) => GRIP_DISPLAY_ORDER.slice(i).map(b => ({ left: `${a} ${b}`, right: `${b} ${a}`, label: `${a} ${b}`, rightLabel: `${b} ${a}` }))),
+    },
+};
+
+/**
+ * Builds a row per mirrored pair of costs with an input for each hand and a toggle to link them
+ * @param {string} groupName Name of the cost group, which prefixes the input names
+ * @param {Record<string, any>} costs
+ * @param {CostPairGroup} group
+ * @returns {HTMLElement}
+ */
+function buildCostPairs(groupName, costs, group) {
+    const root = cloneTemplate("costPairsTemplate", HTMLDivElement);
+    const grid = queryElement(root, ".cost-pair-grid", HTMLDivElement);
+    for (const title of queryElements(root, ".cost-pair-title", HTMLElement))
+        title.textContent = group.title;
+    root.classList.toggle("side-labels", group.labelSide === "both");
+
+    /**
+     * @param {HTMLInputElement} input
+     * @param {string} key
+     */
+    const setupInput = (input, key) => {
+        input.name = `${groupName}.${key}`;
+        input.dataset.path = `costConfig.${groupName}.${key}`;
+        input.dataset.valueType = "additive";
+        input.value = String(costs[key]);
+    };
+
+    for (const pair of group.pairs) {
+        const row = cloneTemplate("costPairRowTemplate", HTMLDivElement);
+        const leftInput = queryElement(row, ".left-cost", HTMLInputElement);
+        const rightInput = queryElement(row, ".right-cost", HTMLInputElement);
+        setupInput(leftInput, pair.left);
+        setupInput(rightInput, pair.right);
+        const linkBtn = queryElement(row, ".btn-link-toggle", HTMLButtonElement);
+        if (pair.left === pair.right) {
+            // Both inputs are the same cost, so only the right (editable) one is bound to the config
+            leftInput.removeAttribute("name");
+            row.dataset.locked = "true";
+            linkBtn.classList.add("locked");
+            linkBtn.disabled = true;
+        }
+        queryElement(row, ".cost-pair-left-label", HTMLElement).textContent = pair.label;
+        queryElement(row, ".cost-pair-right-label", HTMLElement).textContent = pair.rightLabel ?? "";
+
+        linkBtn.addEventListener("click", () => {
+            if (row.dataset.linked === "true") {
+                setCostLink(row, false);
+                return;
+            }
+            const source = rightInput.classList.contains("unused") && !leftInput.classList.contains("unused") ? leftInput : rightInput;
+            const target = source === leftInput ? rightInput : leftInput;
+            target.value = source.value;
+            setCostLink(row, true);
+            target.dispatchEvent(new Event("input", { bubbles: true }));
+        });
+        grid.appendChild(row);
+    }
+
+    refreshCostLinks(root);
+    return root;
+}
+
+/**
+ * Symmetrical Move Pairs for Right and Left hands, including slice moves (all 54 moves)
  * @type {readonly { r: MoveKey, l: MoveKey }[]}
  */
-const CANONICAL_MOVE_PAIRS = Object.freeze(
-    ["R", "L", "U", "D", "F", "B"].flatMap(face =>
+const ALL_MOVE_PAIRS = Object.freeze(
+    ["R", "L", "U", "D", "F", "B", "M", "E", "S"].flatMap(face =>
         Move.MODIFIERS.map(mod => {
             const r = /** @type {MoveKey} */ (`${face}${mod}`);
             const l = Move.MIRROR_MOVE_MAP[r] ?? r;
@@ -1078,6 +1235,12 @@ const CANONICAL_MOVE_PAIRS = Object.freeze(
         })
     )
 );
+
+/**
+ * Canonical Symmetrical Move Pairs for Right and Left hands (all 36 face moves, which are the ones shown in the Execution editor)
+ * @type {readonly { r: MoveKey, l: MoveKey }[]}
+ */
+const CANONICAL_MOVE_PAIRS = Object.freeze(ALL_MOVE_PAIRS.filter(({ r }) => !"MES".includes(r[0])));
 
 /** Hand fingertricks the execution config can use; other fingertrick costs (rotations) always apply */
 const HAND_FINGERTRICKS = new Set([...RIGHT_FINGERTRICKS, ...LEFT_FINGERTRICKS].map(String));
@@ -1093,7 +1256,7 @@ function getUsedFingertricks(transitions) {
     for (const position of THUMB_POSITIONS) {
         const rightSub = transitions.right[position];
         const leftSub = transitions.left?.[position];
-        for (const { r, l } of CANONICAL_MOVE_PAIRS) {
+        for (const { r, l } of ALL_MOVE_PAIRS) {
             const rFt = rightSub?.[r];
             if (rFt) used.add(rFt);
             // A left entry that isn't set mirrors the right hand
@@ -1139,12 +1302,8 @@ function renderTransitionsTab(container, currentTransitions, onTransitionChange,
      * @param {boolean} isLinked
      */
     const setLinkAppearance = (linkBtn, lSelect, isLinked) => {
-        linkBtn.classList.toggle("linked", isLinked);
-        linkBtn.classList.toggle("unlinked", !isLinked);
+        setLinkIcon(linkBtn, isLinked);
         linkBtn.title = isLinked ? "Linked to Right Hand (Mirrored). Click to unlink." : "Custom Left Hand Override. Click to relink.";
-        const icon = queryElement(linkBtn, ".icon-svg", HTMLElement);
-        icon.classList.toggle("icon-link", isLinked);
-        icon.classList.toggle("icon-unlink", !isLinked);
         lSelect.classList.toggle("select-mirrored", isLinked);
     };
 
@@ -1166,12 +1325,12 @@ function renderTransitionsTab(container, currentTransitions, onTransitionChange,
             queryElement(row, ".right-move", HTMLElement).textContent = rMove;
 
             const lSelect = queryElement(row, ".left-select", HTMLSelectElement);
-            lSelect.append(...LEFT_FINGERTRICKS.map(ft => new Option(ft, ft)));
+            lSelect.append(...LEFT_FINGERTRICKS.map(ft => new Option(formatFingertrick(ft, false), ft)));
             lSelect.value = resolvedLFt || "";
             lSelect.disabled = readOnly;
 
             const rSelect = queryElement(row, ".right-select", HTMLSelectElement);
-            rSelect.append(...RIGHT_FINGERTRICKS.map(ft => new Option(ft, ft)));
+            rSelect.append(...RIGHT_FINGERTRICKS.map(ft => new Option(formatFingertrick(ft, false), ft)));
             rSelect.value = rFt || "";
             rSelect.disabled = readOnly;
 

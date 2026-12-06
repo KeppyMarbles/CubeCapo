@@ -326,6 +326,29 @@
     <label><input></label>
   </template>
 
+  <template id="costPairsTemplate">
+    <div class="cost-pairs">
+      <div class="cost-pair-header">
+        <span class="cost-pair-title"></span>
+        <span>🤚 Left Hand</span>
+        <span>Link</span>
+        <span>✋ Right Hand</span>
+        <span class="cost-pair-title"></span>
+      </div>
+      <div class="cost-pair-grid"></div>
+    </div>
+  </template>
+
+  <template id="costPairRowTemplate">
+    <div class="cost-pair-row" data-linked="true">
+      <span class="cost-pair-label cost-pair-left-label"></span>
+      <input type="number" step="0.5" class="left-cost">
+      <button type="button" class="btn-link-toggle"><span class="icon-svg"></span></button>
+      <input type="number" step="0.5" class="right-cost">
+      <span class="cost-pair-label cost-pair-right-label"></span>
+    </div>
+  </template>
+
   <template id="costSelectTemplate">
     <label>
       <select>

@@ -190,7 +190,7 @@ export function renderBreakdownTable(tbody, breakdownEntries, costToStyleFn) {
         tdGrip.textContent = entry.transition?.next || "(none)";
 
         const tdTrick = document.createElement("td");
-        tdTrick.textContent = entry.transition?.type || "(none)";
+        tdTrick.textContent = entry.transition?.type ? formatFingertrick(entry.transition.type) : "(none)";
 
         const tdCost = document.createElement("td");
         tdCost.className = "cubecapo-right cubecapo-semibold";
@@ -238,6 +238,21 @@ export function renderBreakdownTable(tbody, breakdownEntries, costToStyleFn) {
     totalRow.appendChild(tdTotalLabel);
     totalRow.appendChild(tdTotalCost);
     tbody.appendChild(totalRow);
+}
+
+const HANDS = ["right", "left"];
+
+/**
+ * Display text for a fingertrick name, in sentence case (e.g. "right_twist_up" -> "Right twist up")
+ * @param {string} fingertrick
+ * @param {boolean} [includeHand] Whether to keep the hand ("right"/"left") prefix
+ * @returns {string}
+ */
+export function formatFingertrick(fingertrick, includeHand = true) {
+    const words = fingertrick.split("_");
+    if (!includeHand && HANDS.includes(words[0])) words.shift();
+    const text = words.join(" ");
+    return text.charAt(0).toUpperCase() + text.slice(1);
 }
 
 /**
