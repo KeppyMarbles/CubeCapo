@@ -11,6 +11,7 @@ let scrambleObserver = null;
 /** @type {Element | null} */
 let targetElement = null;
 let lastOriginalText = "";
+let activeRequestId = 0;
 let isShowingOptimized = true;
 let pickerActive = false;
 /** @type {Element | null} */
@@ -108,6 +109,7 @@ async function processScramble(element) {
     if (text === lastOriginalText) return;
 
     lastOriginalText = text;
+    const requestId = ++activeRequestId;
     isShowingOptimized = true;
 
     showOptimizingState(element);
@@ -123,6 +125,9 @@ async function processScramble(element) {
              * @param {OptimizationResult} response
              */
             async (response) => {
+                // Ignore stale responses from earlier scramble text (e.g. "Scrambling..." placeholders)
+                if (requestId !== activeRequestId) return;
+
                 try {
                     if (extAPI.runtime.lastError) {
                         throw new Error(extAPI.runtime.lastError.message);
@@ -130,10 +135,12 @@ async function processScramble(element) {
                     if (response && response.success) {
                         console.log("[Cube Capo] Optimization success:", response.bestScrambleStr);
                         showOptimizedState(element, response);
+                    } else if (response && response.isParseError) {
+                        console.log("[Cube Capo] Scramble ignored or not supported:", response.error);
+                        showBanner(element, `Cube Capo: unknown scramble type`, false);
                     } else {
                         const reason = response ? response.error : "No response";
-                        console.log("[Cube Capo] Scramble ignored or not supported:", reason);
-                        showBanner(element, `Cube Capo: unknown scramble type`, false);
+                        showErrorState(element, reason || "Unknown error");
                     }
                 } catch (err) {
                     showErrorState(element, err);
@@ -142,7 +149,9 @@ async function processScramble(element) {
         );
     } catch (err) {
         // sendMessage throws synchronously when the extension context was invalidated (e.g. extension reloaded)
-        showErrorState(element, err);
+        if (requestId === activeRequestId) {
+            showErrorState(element, err);
+        }
     }
 }
 
@@ -210,6 +219,7 @@ function hideOriginalText(scrambleElement) {
             hideSpan.textContent = child.textContent || "";
             scrambleElement.replaceChild(hideSpan, child);
         } else if (child instanceof HTMLElement && !child.classList.contains("cubecapo-visual-overlay")) {
+            child.classList.add("cubecapo-hidden-child");
             child.style.display = "none";
         }
     }
@@ -433,9 +443,9 @@ function hideIndicator() {
             if (child.nodeType === Node.ELEMENT_NODE && child instanceof HTMLElement && child.classList.contains("cubecapo-hidden-text")) {
                 const textNode = document.createTextNode(child.textContent || "");
                 targetElement.replaceChild(textNode, child);
-            } else if (child.nodeType === Node.ELEMENT_NODE && child instanceof HTMLElement) {
-                child.style.opacity = "";
-                child.style.userSelect = "";
+            } else if (child.nodeType === Node.ELEMENT_NODE && child instanceof HTMLElement && child.classList.contains("cubecapo-hidden-child")) {
+                child.classList.remove("cubecapo-hidden-child");
+                child.style.display = "";
             }
         }
     }
@@ -494,6 +504,7 @@ function stopMonitoring() {
         scrambleObserver = null;
     }
     lastOriginalText = "";
+    activeRequestId++;
     targetElement = null;
 }
 

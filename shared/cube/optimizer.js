@@ -83,6 +83,7 @@ import { getOrientationColors, getRestoringRotation, detectCubeSize, normalizeSc
  * @property {number | null} [cubeSize] Detected cube dimension (e.g. 3 for 3x3)
  * @property {NotationMode} [resolvedNotation] Resolved notation mode ('wca' | 'sign')
  * @property {string} [error] Error message if optimization failed
+ * @property {boolean} [isParseError] Whether the failure was due to unparseable/unsupported scramble text
  */
 
 /** @typedef {(response: OptimizationResult) => void} SendOptimizationResponse */

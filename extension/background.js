@@ -58,12 +58,12 @@ extAPI.runtime.onMessage.addListener(
                 try {
                     parseResult = ScrambleParser.parse(rawText, parseOptions);
                     if (!parseResult || !parseResult.moves || parseResult.moves.length === 0) {
-                        sendResponse({ success: false, error: "Invalid scramble text" });
+                        sendResponse({ success: false, isParseError: true, error: "Invalid scramble text" });
                         return;
                     }
                 } catch (parseErr) {
                     const msg = parseErr instanceof Error ? parseErr.message : String(parseErr);
-                    sendResponse({ success: false, error: msg });
+                    sendResponse({ success: false, isParseError: true, error: msg });
                     return;
                 }
 
