@@ -79,7 +79,7 @@ extAPI.runtime.onMessage.addListener(
                 const optimizer = new ScrambleOptimizer(evaluator);
 
                 const start = performance.now();
-                await optimizer.optimize(parseResult, runOptions);
+                optimizer.optimize(parseResult, runOptions);
                 const end = performance.now();
 
                 const topCandidate = optimizer.candidates[0];

@@ -23,7 +23,7 @@ const AUTOSAVE_DELAY_MS = 300;
 
 /**
  * Set up everything needed for the user to configure the optimizer
- * @param {(config: CostConfig, scramble: ParseResult, options: RunOptions, transitions: TransitionConfig) => Promise<void> | void} onSubmit
+ * @param {(config: CostConfig, scramble: ParseResult, options: RunOptions, transitions: TransitionConfig) => void} onSubmit
  * @param {() => void} [onFormatChange] Called whenever a format option changes
  */
 export async function setupForm(onSubmit, onFormatChange) {
@@ -631,8 +631,11 @@ export async function setupForm(onSubmit, onFormatChange) {
     render();
 
     // Submit handler
-    getElement("submitButton", HTMLButtonElement).addEventListener("click", async (e) => {
+    const submitButton = getElement("submitButton", HTMLButtonElement);
+    submitButton.addEventListener("click", async (e) => {
         e.preventDefault();
+        if (submitButton.disabled) return;
+
         const errEl = getElement("errorMessage", HTMLElement);
         errEl.textContent = "";
         try {
@@ -647,11 +650,20 @@ export async function setupForm(onSubmit, onFormatChange) {
             const notation = /** @type {NotationMode} */ (notationVal ? notationVal : null);
             const parseResult = ScrambleParser.parse(rawText, { notation });
             const options = { ...collectSearchOptionsValues(), ...collectScrambleOptionsValues() };
-            await onSubmit(config, parseResult, options, currentTransitions);
+
+            submitButton.disabled = true;
+            submitButton.classList.add("loading");
+            // Let the browser paint the disabled button and spinner before running the synchronous search
+            await new Promise(resolve => requestAnimationFrame(() => setTimeout(resolve, 0)));
+            onSubmit(config, parseResult, options, currentTransitions);
         } 
         catch (err) {
             const msg = err instanceof Error ? err.message : String(err);
             errEl.textContent = "Error: " + msg;
+        }
+        finally {
+            submitButton.disabled = false;
+            submitButton.classList.remove("loading");
         }
     });
 

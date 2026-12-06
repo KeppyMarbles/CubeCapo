@@ -162,12 +162,12 @@ export class ScrambleOptimizer {
 
     /**
      * @param {ExecutionEvaluator} evaluator Evaluator for grip transitions and execution costs
-     * @param {(() => Promise<void> | void) | null} [callback] Function to call when an orientation optimization finishes
+     * @param {(() => void) | null} [callback] Function to call when an orientation optimization finishes
      */
     constructor(evaluator, callback = null) {
         /** @type {ExecutionEvaluator} */
         this.evaluator = evaluator;
-        /** @type {(() => Promise<void> | void) | null} */
+        /** @type {(() => void) | null} */
         this.callback = callback || null;
         /** @type {RunOptions} */
         this.options = { ...defaultRunOptions };
@@ -600,7 +600,7 @@ export class ScrambleOptimizer {
      * @param {ParseResult} parseResult The input parse result
      * @param {Partial<RunOptions>} [options] Options for execution
      */
-    async optimize(parseResult, options = {}) {
+    optimize(parseResult, options = {}) {
         if (!parseResult || !Array.isArray(parseResult.moves)) {
             throw new Error("ScrambleOptimizer.optimize requires a valid ParseResult object");
         }
@@ -661,7 +661,7 @@ export class ScrambleOptimizer {
                     maxed: this.iterations >= this.options.maxIterations,
                 });
 
-                if (this.callback) await this.callback();
+                if (this.callback) this.callback();
                 if (!this.options.searchStartingOrientations) return;
             }
         }

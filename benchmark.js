@@ -40,7 +40,7 @@ for (let i = 0; i < scrambleLines.length; i++) {
     const line = scrambleLines[i];
     const parseResult = ScrambleParser.parse(line);
     const optimizer = new ScrambleOptimizer(execution);
-    await optimizer.optimize(parseResult, options);
+    optimizer.optimize(parseResult, options);
     const topCandidate = optimizer.candidates[0];
     totalCost += topCandidate ? topCandidate.cost : 0;
     totalIterations += optimizer.iterations;

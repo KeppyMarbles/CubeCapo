@@ -9,7 +9,7 @@ import { cloneTemplate, getElement, queryElement, queryElementOptional } from ".
  * @param {number} [candidateIndex]
  * @param {ParseResult | null} [parseResult]
  */
-export async function drawOptimizerStats(optimizer, formatOptions, candidateIndex = 0, parseResult = null) {
+export function drawOptimizerStats(optimizer, formatOptions, candidateIndex = 0, parseResult = null) {
     const metaContainer = getElement("scrambleMeta", HTMLDivElement);
     const metaText = getElement("scrambleMetaText", HTMLElement);
     const paginationContainer = getElement("scramblePagination", HTMLDivElement);
@@ -51,7 +51,6 @@ export async function drawOptimizerStats(optimizer, formatOptions, candidateInde
         metaContainer.style.display = "none";
         paginationContainer.style.display = "none";
     }
-    await new Promise(requestAnimationFrame);
 }
 
 /**

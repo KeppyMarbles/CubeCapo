@@ -21,21 +21,19 @@ let currentParseResult = null;
  * @param {RunOptions} options 
  * @param {TransitionConfig} [transitions]
  */
-async function onSubmit(config, scramble, options, transitions) {
+function onSubmit(config, scramble, options, transitions) {
     currentCandidateIndex = 0;
     currentParseResult = scramble;
-    await drawOptimizerStats(null);
+    drawOptimizerStats(null);
 
     const evaluator = new ExecutionEvaluator(config, transitions || defaultFingertricks);
-    currentOptimizer = new ScrambleOptimizer(evaluator, async () => {
-        await drawOptimizerStats(currentOptimizer, collectFormatOptionsValues(), currentCandidateIndex, currentParseResult);
-    });
+    currentOptimizer = new ScrambleOptimizer(evaluator);
 
     const start = performance.now();
-    await currentOptimizer.optimize(scramble, options);
+    currentOptimizer.optimize(scramble, options);
     const end = performance.now();
 
-    await drawOptimizerStats(currentOptimizer, collectFormatOptionsValues(), currentCandidateIndex, currentParseResult);
+    drawOptimizerStats(currentOptimizer, collectFormatOptionsValues(), currentCandidateIndex, currentParseResult);
     drawSearchTime(end - start);
 }
 
