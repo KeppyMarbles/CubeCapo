@@ -10,6 +10,8 @@ let currentObserver = null;
 let scrambleObserver = null;
 /** @type {Element | null} */
 let targetElement = null;
+/** @type {string | null} */
+let activeSelector = null;
 let lastOriginalText = "";
 let activeRequestId = 0;
 let isShowingOptimized = true;
@@ -60,27 +62,41 @@ function getUniqueSelector(el) {
 }
 
 /**
- * Finds the scramble DOM element saved by user for the current hostname.
- * @returns {Promise<Element|null>} Target scramble element or null if not found.
+ * Queries the saved selector and attaches the scramble MutationObserver if found.
+ * @param {string} selector - Saved CSS selector for the current hostname.
+ * @returns {boolean} Whether the target element was found and connected.
  */
-async function findScrambleElement() {
-    // Only check for user-selected custom selector for this hostname
-    const store = await extAPI.storage.local.get([`selector_${location.hostname}`]);
-    const savedSelector = store[`selector_${location.hostname}`];
-    if (savedSelector) {
-        try {
-            const el = queryElementOptional(document, savedSelector, HTMLElement);
-            if (el) {
-                console.log(`[Cube Capo] Found element using saved selector '${savedSelector}'`);
-                return el;
-            } else {
-                console.warn(`[Cube Capo] Saved selector '${savedSelector}' yielded no element in DOM.`);
-            }
-        } catch (err) {
-            console.error(`[Cube Capo] Invalid saved selector '${savedSelector}':`, err);
-        }
+function connectTarget(selector) {
+    /** @type {HTMLElement | null} */
+    let el = null;
+    try {
+        el = queryElementOptional(document, selector, HTMLElement);
+    } catch (err) {
+        console.error(`[Cube Capo] Invalid saved selector '${selector}':`, err);
+        activeSelector = null;
+        stopPageObserver();
+        return false;
     }
-    return null;
+
+    if (!el) return false;
+
+    targetElement = el;
+    console.log("[Cube Capo] Target scramble element found/connected:", targetElement);
+    // Observe text changes directly on scramble element
+    const elem = targetElement;
+    scrambleObserver = new MutationObserver(() => {
+        if (elem) processScramble(elem);
+    });
+
+    scrambleObserver.observe(targetElement, {
+        characterData: true,
+        childList: true,
+        subtree: true
+    });
+
+    // Run immediately
+    processScramble(targetElement);
+    return true;
 }
 
 /**
@@ -457,41 +473,29 @@ function hideIndicator() {
 }
 
 /**
- * Initializes scramble monitoring on the saved element and attaches a MutationObserver.
+ * Initializes scramble monitoring on the saved element and attaches observers only when enabled and configured.
  * @returns {Promise<void>}
  */
 async function startMonitoring() {
-    const store = await extAPI.storage.local.get(["enabled"]);
-    if (store.enabled === false) {
+    const selectorKey = `selector_${location.hostname}`;
+    const store = await extAPI.storage.local.get(["enabled", selectorKey]);
+    const savedSelector = store[selectorKey];
+    if (store.enabled === false || !savedSelector) {
+        activeSelector = null;
         hideIndicator();
         stopMonitoring();
+        stopPageObserver();
         return;
     }
 
-    // Check if existing target element was removed from document DOM tree
-    if (targetElement && !document.body.contains(targetElement)) {
-        console.log("[Cube Capo] Target element was detached from DOM. Re-querying selector...");
-        stopMonitoring();
-    }
+    activeSelector = savedSelector;
+    hideIndicator();
+    stopMonitoring();
 
-    targetElement = await findScrambleElement();
-    if (targetElement) {
-        console.log("[Cube Capo] Target scramble element found/connected:", targetElement);
-        // Observe text changes directly on scramble element
-        const elem = targetElement;
-        scrambleObserver = new MutationObserver(() => {
-            if (elem) processScramble(elem);
-        });
-        
-        scrambleObserver.observe(targetElement, {
-            characterData: true,
-            childList: true,
-            subtree: true
-        });
-
-        // Run immediately
-        processScramble(targetElement);
+    if (!connectTarget(savedSelector)) {
+        console.warn(`[Cube Capo] Saved selector '${savedSelector}' yielded no element in DOM.`);
     }
+    initPageObserver();
 }
 
 /**
@@ -508,15 +512,33 @@ function stopMonitoring() {
 }
 
 /**
+ * Disconnects the page-wide observer.
+ */
+function stopPageObserver() {
+    if (currentObserver) {
+        currentObserver.disconnect();
+        currentObserver = null;
+    }
+}
+
+/**
  * Handles page-wide observer to reconnect target element when DOM elements are added or replaced.
  */
 function initPageObserver() {
-    if (currentObserver) currentObserver.disconnect();
-    
-    currentObserver = new MutationObserver(async (mutations) => {
-        // If targetElement is missing or detached from DOM tree, re-run startMonitoring to reconnect
+    if (currentObserver || !activeSelector) return;
+
+    currentObserver = new MutationObserver(() => {
+        if (!activeSelector) {
+            stopPageObserver();
+            return;
+        }
+        // If targetElement is missing or detached from DOM tree, reconnect using the saved selector
         if (!targetElement || !document.body.contains(targetElement)) {
-            startMonitoring();
+            if (targetElement) {
+                console.log("[Cube Capo] Target element was detached from DOM. Re-querying selector...");
+                stopMonitoring();
+            }
+            connectTarget(activeSelector);
         }
     });
 
@@ -566,7 +588,6 @@ function startPicker() {
                 console.log(`Saved selector for ${location.hostname}: ${selector}`);
                 cleanupPicker();
                 // Restart monitoring with new selector
-                stopMonitoring();
                 startMonitoring();
             });
         }
@@ -601,7 +622,6 @@ extAPI.runtime.onMessage.addListener((/** @type {any} */ message, /** @type {any
         startPicker();
         sendResponse({ success: true });
     } else if (message.action === "SETTINGS_CHANGED") {
-        stopMonitoring();
         startMonitoring();
         sendResponse({ success: true });
     } else if (message.action === "STATE_CHANGED") {
@@ -617,6 +637,5 @@ extAPI.runtime.onMessage.addListener((/** @type {any} */ message, /** @type {any
     if (store.enabled === undefined) {
         await extAPI.storage.local.set({ enabled: true });
     }
-    startMonitoring();
-    initPageObserver();
+    await startMonitoring();
 })();
