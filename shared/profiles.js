@@ -1,13 +1,10 @@
-import { defaultCostConfiguration, defaultSearchOptions, defaultFormatOptions, defaultFingertricks } from "./defaults.js";
+import { defaultCostConfiguration, defaultFingertricks } from "./defaults.js";
 import { getStorageItem, setStorageItem } from "./storage.js";
 /** @import { CostConfig, TransitionConfig } from "./cube/evaluator.js" */
-/** @import { SearchOptions, FormatOptions } from "./cube/optimizer.js" */
 
 /**
  * @typedef {Object} Profile
  * @property {CostConfig} costConfig
- * @property {SearchOptions} searchOptions
- * @property {FormatOptions} formatOptions
  * @property {TransitionConfig} transitionConfig
  */
 
@@ -42,8 +39,6 @@ const SPARSE_SECTION = "transitionConfig";
 export function createDefaultProfile() {
     return structuredClone({
         costConfig: defaultCostConfiguration,
-        searchOptions: defaultSearchOptions,
-        formatOptions: defaultFormatOptions,
         transitionConfig: defaultFingertricks,
     });
 }
@@ -161,11 +156,16 @@ function applyOverrides(base, overrides) {
     for (const path of overrides.unset) {
         const keys = path.split(PATH_SEPARATOR);
         let node = root;
+        let reachable = true;
         for (const key of keys.slice(0, -1)) {
-            if (!isPlainObject(node[key])) break;
+            if (!isPlainObject(node[key])) {
+                reachable = false;
+                break;
+            }
             node = node[key];
         }
-        delete node[keys[keys.length - 1]];
+        if (reachable)
+            delete node[keys[keys.length - 1]];
     }
 
     return profile;
@@ -273,9 +273,7 @@ export async function saveActiveProfileName(name) {
  */
 export async function persistActiveProfile(profile) {
     await setStorageItem("costConfig", profile.costConfig);
-    await setStorageItem("searchOptions", profile.searchOptions);
     await setStorageItem("transitionConfig", profile.transitionConfig);
-    await setStorageItem("formatOptions", profile.formatOptions);
 }
 
 /**
@@ -335,8 +333,6 @@ export function parseImportedProfile(parsed, fallbackName) {
         name,
         profile: {
             costConfig: migrateConfig(parsed.costConfig, defaultCostConfiguration),
-            searchOptions: { ...defaultSearchOptions, ...parsed.searchOptions },
-            formatOptions: { ...defaultFormatOptions, ...parsed.formatOptions },
             transitionConfig: parsed.transitionConfig,
         },
     };

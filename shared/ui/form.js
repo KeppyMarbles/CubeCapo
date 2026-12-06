@@ -13,7 +13,7 @@ import { DEFAULT_PROFILE_NAME, CUSTOM_PROFILE_NAME, migrateConfig, persistActive
 /** @import { MoveKey } from "../cube/move.js" */
 /** @import { ColorSchemeConfig } from "../cube/util.js" */
 
-const PROFILE_AUTOSAVE_DELAY_MS = 300;
+const AUTOSAVE_DELAY_MS = 300;
 
 /**
  * @typedef {Object} GroupControl
@@ -194,10 +194,31 @@ export async function setupForm(onSubmit, onFormatChange) {
     }
 
     applyScrambleOptionsValues(await loadOptions("scrambleOptions", defaultScrambleOptions));
+    applySearchOptionsValues(await loadOptions("searchOptions", defaultSearchOptions));
+    applyFormatOptionsValues(await loadOptions("formatOptions", defaultFormatOptions));
 
     const transitionsTabEl = getElement("transitions", HTMLElement);
     // Replaced whenever the transitions tab is rendered
     let refreshTransitionHighlights = () => {};
+
+    // Compute (search) options are global settings that autosave independently of profiles
+    /** @type {ReturnType<typeof setTimeout> | undefined} */
+    let searchSaveTimer;
+    const saveSearchOptionsNow = async () => {
+        clearTimeout(searchSaveTimer);
+        searchSaveTimer = undefined;
+        const opts = collectSearchOptionsValues();
+        if (hasNaN(opts)) return;
+        await saveOptions("searchOptions", opts);
+        notifySettingsChanged();
+    };
+    const scheduleSearchOptionsSave = () => {
+        clearTimeout(searchSaveTimer);
+        searchSaveTimer = setTimeout(saveSearchOptionsNow, AUTOSAVE_DELAY_MS);
+    };
+    window.addEventListener("pagehide", () => {
+        if (searchSaveTimer !== undefined) saveSearchOptionsNow();
+    });
 
     // Attach change detection to computation settings
     const computeInputIds = [
@@ -218,15 +239,21 @@ export async function setupForm(onSubmit, onFormatChange) {
     ];
     computeInputIds.forEach(id => {
         const el = getElement(id, HTMLElement);
-        el.addEventListener("input", () => handleSettingsChange());
-        el.addEventListener("change", () => handleSettingsChange());
+        el.addEventListener("input", () => {
+            updatePresetHighlight();
+            scheduleSearchOptionsSave();
+        });
+        el.addEventListener("change", () => {
+            updatePresetHighlight();
+            saveSearchOptionsNow();
+        });
     });
 
     // Strategy Preset quick buttons
     const applyPreset = (/** @type {Partial<RunOptions>} */ preset) => {
         applySearchOptionsValues(preset);
-        form.dispatchEvent(new Event("input", { bubbles: true }));
-        handleSettingsChange();
+        updatePresetHighlight();
+        saveSearchOptionsNow();
     };
 
     const presetButtons = [
@@ -242,7 +269,24 @@ export async function setupForm(onSubmit, onFormatChange) {
         for (const { button, preset } of presetButtons)
             button.classList.toggle("active", Object.entries(preset).every(([key, value]) => current.get(key) === value));
     };
-    form.addEventListener("input", updatePresetHighlight);
+    updatePresetHighlight();
+
+    // Format options are global settings that autosave independently of profiles and trigger live updates
+    /** @type {ReturnType<typeof setTimeout> | undefined} */
+    let formatSaveTimer;
+    const saveFormatOptionsNow = async () => {
+        clearTimeout(formatSaveTimer);
+        formatSaveTimer = undefined;
+        await saveOptions("formatOptions", collectFormatOptionsValues());
+        notifySettingsChanged();
+    };
+    const scheduleFormatOptionsSave = () => {
+        clearTimeout(formatSaveTimer);
+        formatSaveTimer = setTimeout(saveFormatOptionsNow, AUTOSAVE_DELAY_MS);
+    };
+    window.addEventListener("pagehide", () => {
+        if (formatSaveTimer !== undefined) saveFormatOptionsNow();
+    });
 
     // Attach change detection to color scheme settings
     const colorInputIds = [
@@ -256,16 +300,15 @@ export async function setupForm(onSubmit, onFormatChange) {
     colorInputIds.forEach(id => {
         const el = getElement(id, HTMLInputElement);
         el.addEventListener("input", () => {
-            handleSettingsChange();
+            scheduleFormatOptionsSave();
             onFormatChange?.();
         });
         el.addEventListener("change", () => {
-            handleSettingsChange();
+            saveFormatOptionsNow();
             onFormatChange?.();
         });
     });
 
-    // Format options are part of the profile: autosave on change and trigger live update
     const formatInputIds = [ 
         "showGrips", 
         //"showBoundaries", 
@@ -276,7 +319,7 @@ export async function setupForm(onSubmit, onFormatChange) {
     formatInputIds.forEach(id => {
         const el = getElement(id, HTMLElement);
         el.addEventListener("change", () => {
-            handleSettingsChange();
+            saveFormatOptionsNow();
             onFormatChange?.();
         });
     });
@@ -284,8 +327,6 @@ export async function setupForm(onSubmit, onFormatChange) {
     /** @returns {Profile} */
     const collectProfile = () => ({
         costConfig: collectCostConfig(form, initialConfig),
-        searchOptions: collectSearchOptionsValues(),
-        formatOptions: collectFormatOptionsValues(),
         transitionConfig: structuredClone(currentTransitions),
     });
 
@@ -296,7 +337,7 @@ export async function setupForm(onSubmit, onFormatChange) {
     });
 
     // Controls that edit the active profile; these are disabled for the read-only Default profile
-    const PROFILE_CONTROLS = "#mainTabStrategy :is(input, select, button), #mainTabPenalties :is(input, select, .btn-adjust, .btn-zero, .btn-link-toggle:not(.locked)), #mainTabFormat :is(input, select)";
+    const PROFILE_CONTROLS = "#mainTabPenalties :is(input, select, .btn-adjust, .btn-zero, .btn-link-toggle:not(.locked))";
 
     let isReadOnly = false;
 
@@ -332,12 +373,9 @@ export async function setupForm(onSubmit, onFormatChange) {
      */
     const showProfileInForm = (profile, readOnly) => {
         applyConfig(form, profile.costConfig);
-        applySearchOptionsValues(profile.searchOptions);
-        applyFormatOptionsValues(profile.formatOptions);
         currentTransitions = structuredClone(profile.transitionConfig);
         updateReadOnly(readOnly);
         updateCostInputColors(form);
-        updatePresetHighlight();
     };
 
     // Profiles: the active settings live in the flat storage keys (read by the extension);
@@ -374,12 +412,11 @@ export async function setupForm(onSubmit, onFormatChange) {
     };
 
     /**
-     * Show a profile in the form and update the displayed output
+     * Show a profile in the form
      * @param {Profile} profile
      */
     const applyProfile = (profile) => {
         showProfileInForm(profile, activeProfileName === DEFAULT_PROFILE_NAME);
-        onFormatChange?.();
     };
 
     // Show the active profile again after something it inherits from changed
@@ -409,12 +446,12 @@ export async function setupForm(onSubmit, onFormatChange) {
 
         const profile = collectProfile();
         // Wait for the user to finish typing rather than saving a half-entered number
-        if (hasNaN(profile.costConfig) || hasNaN(profile.searchOptions)) return;
+        if (hasNaN(profile.costConfig)) return;
 
         profiles[activeProfileName] = createStoredProfile(profiles[activeProfileName].base, profile, profiles);
         render();
         clearTimeout(saveTimer);
-        saveTimer = setTimeout(flushPendingSave, PROFILE_AUTOSAVE_DELAY_MS);
+        saveTimer = setTimeout(flushPendingSave, AUTOSAVE_DELAY_MS);
     };
 
     /** @param {string} name */
@@ -696,7 +733,7 @@ export async function setupForm(onSubmit, onFormatChange) {
         //{ label: "Rotation", targets: ["x", "y", "z"]},
     ]);
 
-    form.addEventListener("input", (e) => {
+    getElement("mainTabPenalties", HTMLElement).addEventListener("input", (e) => {
         const target = e.target;
         if (target instanceof HTMLInputElement && target.type === "number") {
             mirrorLinkedCost(target);
@@ -824,7 +861,7 @@ function addGroupControls(form, groupName, controls) {
                     }
                 });
                 updateCostInputColors(form);
-                form.dispatchEvent(new Event("input", { bubbles: true }));
+                groupDiv.dispatchEvent(new Event("input", { bubbles: true }));
             });
         }
     }
@@ -835,7 +872,7 @@ function addGroupControls(form, groupName, controls) {
             mirrorLinkedCost(input);
         });
         updateCostInputColors(form);
-        form.dispatchEvent(new Event("input", { bubbles: true }));
+        groupDiv.dispatchEvent(new Event("input", { bubbles: true }));
     });
 }
 
