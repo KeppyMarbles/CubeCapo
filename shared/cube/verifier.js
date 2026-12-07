@@ -1,6 +1,6 @@
 import { ScrambleParser } from "./parser.js";
 import { detectCubeSize } from "./util.js";
-/** @import { ScrambleOptimizer } from "./optimizer.js" */
+/** @import { ScrambleOptimizer, ScrambleCandidate } from "./optimizer.js" */
 /** @import { Move } from "./move.js" */
 /** @import { ParseResult } from "./parser.js" */
 
@@ -94,6 +94,40 @@ export function serializeCube(cube) {
 }
 
 /**
+ * Verifies a single optimizer candidate's formatted output round-trips through the parser
+ * and produces the exact same cube state as the input scramble.
+ * @param {ParseResult} parseResult
+ * @param {ScrambleOptimizer} optimizer
+ * @param {ScrambleCandidate} candidate
+ * @param {readonly boolean[]} [wedgeNotations=[true, false]] Wedge notation modes to verify
+ * @param {string} [expectedState] Optional precomputed serialized state of parseResult.moves
+ */
+export function verifyCandidate(parseResult, optimizer, candidate, wedgeNotations = [true, false], expectedState) {
+    const n = optimizer.options.cubeSize ?? detectCubeSize(parseResult.moves);
+    if (expectedState === undefined) {
+        const expected = createCube(n);
+        for (const move of parseResult.moves) applyMove(expected, move);
+        expectedState = serializeCube(expected);
+    }
+
+    for (const wedgeNotation of wedgeNotations) {
+        const formatted = optimizer.formatCandidate(candidate, {
+            showGrips: false,
+            showOrientationColors: false,
+            wedgeNotation,
+            reorient: true,
+        });
+        const reparsed = ScrambleParser.parse(formatted, { notation: "wca" });
+        const actual = createCube(n);
+        for (const move of reparsed.moves) applyMove(actual, move);
+        if (serializeCube(actual) !== expectedState) {
+            const original = parseResult.moves.map(m => m.toString(wedgeNotation, n)).join(" ");
+            throw new Error(`Cube state mismatch (wedgeNotation=${wedgeNotation})\n  Original:  ${original}\n  Candidate: ${formatted}`);
+        }
+    }
+}
+
+/**
  * Verifies every optimizer candidate's formatted output (both wedge and inverted-slice WCA notation)
  * round-trips through the parser and produces the exact same cube state as the input scramble.
  * @param {ParseResult} parseResult
@@ -107,21 +141,7 @@ export function verifyCandidates(parseResult, optimizer) {
     const expectedState = serializeCube(expected);
 
     for (const cand of optimizer.candidates) {
-        for (const wedgeNotation of [true, false]) {
-            const formatted = optimizer.formatCandidate(cand, {
-                showGrips: false,
-                showOrientationColors: false,
-                wedgeNotation,
-                reorient: true,
-            });
-            const reparsed = ScrambleParser.parse(formatted, { notation: "wca" });
-            const actual = createCube(n);
-            for (const move of reparsed.moves) applyMove(actual, move);
-            if (serializeCube(actual) !== expectedState) {
-                const original = parseResult.moves.map(m => m.toString(wedgeNotation, n)).join(" ");
-                throw new Error(`Cube state mismatch (wedgeNotation=${wedgeNotation})\n  Original:  ${original}\n  Candidate: ${formatted}`);
-            }
-        }
+        verifyCandidate(parseResult, optimizer, cand, [true, false], expectedState);
     }
     return optimizer.candidates.length;
 }

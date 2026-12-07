@@ -1,5 +1,6 @@
 import { ScrambleOptimizer } from "../shared/cube/optimizer.js";
 import { ExecutionEvaluator } from "../shared/cube/evaluator.js";
+import { verifyCandidate } from "../shared/cube/verifier.js";
 import { defaultCostConfiguration, defaultFormatOptions, defaultFingertricks, defaultRunOptions, defaultParseOptions } from "../shared/defaults.js";
 import { DEFAULT_PROFILE_NAME } from "../shared/profiles.js";
 import { ScrambleParser } from "../shared/cube/parser.js";
@@ -84,6 +85,15 @@ extAPI.runtime.onMessage.addListener(
                 const end = performance.now();
 
                 const topCandidate = optimizer.candidates[0];
+                if (topCandidate) {
+                    try {
+                        verifyCandidate(parseResult, optimizer, topCandidate, [Boolean(formatOptions.wedgeNotation)]);
+                    } catch (verifyErr) {
+                        console.error("[Cube Capo] Verification failed:", verifyErr);
+                        sendResponse({ success: false, error: "Transposed scramble failed verification check" });
+                        return;
+                    }
+                }
                 const bestScrambleStr = topCandidate ? optimizer.formatCandidate(topCandidate, formatOptions) : "";
                 const breakdown = topCandidate ? optimizer.analyzeCandidate(topCandidate, formatOptions) : [];
                 const bestCost = topCandidate ? topCandidate.cost : Infinity;

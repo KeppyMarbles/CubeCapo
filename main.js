@@ -2,6 +2,7 @@ import { setupForm, drawSearchTime, collectFormatOptionsValues } from "./shared/
 import { getElement } from "./shared/ui/dom.js";
 import { ScrambleOptimizer } from "./shared/cube/optimizer.js";
 import { ExecutionEvaluator } from "./shared/cube/evaluator.js";
+import { verifyCandidate } from "./shared/cube/verifier.js";
 import { drawOptimizerStats } from "./shared/ui/stats.js";
 import { defaultFingertricks } from "./shared/defaults.js";
 /** @import { CostConfig, TransitionConfig } from "./shared/cube/evaluator.js" */
@@ -33,7 +34,19 @@ function onSubmit(config, scramble, options, transitions) {
     currentOptimizer.optimize(scramble, options);
     const end = performance.now();
 
-    drawOptimizerStats(currentOptimizer, collectFormatOptionsValues(), currentCandidateIndex, currentParseResult);
+    const formatOptions = collectFormatOptionsValues();
+    const topCandidate = currentOptimizer.candidates[0];
+    if (topCandidate) {
+        try {
+            verifyCandidate(scramble, currentOptimizer, topCandidate, [Boolean(formatOptions.wedgeNotation)]);
+        } catch (err) {
+            console.error("[Cube Capo] Verification failed:", err);
+            currentOptimizer = null;
+            throw new Error("Transposed scramble failed verification check");
+        }
+    }
+
+    drawOptimizerStats(currentOptimizer, formatOptions, currentCandidateIndex, currentParseResult);
     drawSearchTime(end - start);
 }
 
