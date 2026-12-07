@@ -172,6 +172,27 @@ function applyOverrides(base, overrides) {
 }
 
 /**
+ * Whether a profile can be resolved (its base chain reaches a known base without cycling)
+ * @param {string} name
+ * @param {ProfileMap} profiles
+ * @returns {boolean}
+ */
+export function canResolveProfile(name, profiles) {
+    const visited = new Set();
+    /** @type {string | null} */
+    let current = name;
+    while (current !== null && current !== DEFAULT_PROFILE_NAME) {
+        /** @type {StoredProfile | undefined} */
+        const stored = profiles[current];
+        if (!stored || visited.has(current))
+            return false;
+        visited.add(current);
+        current = stored.base;
+    }
+    return true;
+}
+
+/**
  * Get the full settings of a profile, with everything inherited from its bases filled in
  * @param {string} name
  * @param {ProfileMap} profiles
@@ -223,8 +244,13 @@ export function removeProfile(name, profiles) {
     const removedBase = profiles[name].base;
     const moved = Object.keys(profiles).filter(key => profiles[key].base === name);
     for (const key of moved) {
-        const resolved = resolveProfile(key, profiles);
-        profiles[key] = createStoredProfile(removedBase, resolved, profiles);
+        if (canResolveProfile(key, profiles)) {
+            const resolved = resolveProfile(key, profiles);
+            profiles[key] = createStoredProfile(removedBase, resolved, profiles);
+        }
+        else {
+            profiles[key].base = removedBase;
+        }
     }
     delete profiles[name];
     return moved;

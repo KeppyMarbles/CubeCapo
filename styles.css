@@ -741,6 +741,15 @@ summary {
   box-shadow: inset 3px 0 0 var(--primary);
 }
 
+.profile-card.unavailable {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+.profile-card.unavailable:hover {
+  border-color: var(--border);
+}
+
 .config-header {
   display: flex;
   align-items: center;

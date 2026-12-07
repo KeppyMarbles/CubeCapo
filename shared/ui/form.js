@@ -6,7 +6,7 @@ import { FINGERTRICKS, RIGHT_FINGERTRICKS, LEFT_FINGERTRICKS, mirrorRightFingert
 import { THUMB_POSITIONS } from "../cube/evaluator.js";
 import { cloneTemplate, getElement, queryElement, queryElementOptional, queryElements } from "./dom.js";
 import { getStorageItem, setStorageItem, removeStorageItem } from "../storage.js";
-import { DEFAULT_PROFILE_NAME, CUSTOM_PROFILE_NAME, migrateConfig, persistActiveProfile, loadProfiles, saveProfiles, loadActiveProfileName, saveActiveProfileName, uniqueProfileName, parseImportedProfile, resolveProfile, createBranch, createStoredProfile, removeProfile, isOverridden } from "../profiles.js";
+import { DEFAULT_PROFILE_NAME, CUSTOM_PROFILE_NAME, migrateConfig, persistActiveProfile, loadProfiles, saveProfiles, loadActiveProfileName, saveActiveProfileName, uniqueProfileName, parseImportedProfile, canResolveProfile, resolveProfile, createBranch, createStoredProfile, removeProfile, isOverridden } from "../profiles.js";
 /** @import { Profile, ProfileMap } from "../profiles.js" */
 /** @import { CostConfig, TransitionConfig, ThumbPosition } from "../cube/evaluator.js" */
 /** @import { RightFingertrickId, LeftFingertrickId, FingertrickInfo } from "../cube/fingertrick.js" */
@@ -290,7 +290,7 @@ export async function setupForm(onSubmit, onFormatChange) {
     // named profiles are stored separately. Edits to the active profile are autosaved to both.
     let profiles = await loadProfiles();
     let activeProfileName = await loadActiveProfileName();
-    if (activeProfileName !== DEFAULT_PROFILE_NAME && !(activeProfileName in profiles))
+    if (!canResolveProfile(activeProfileName, profiles))
         activeProfileName = DEFAULT_PROFILE_NAME;
 
     // Each profile as it was when the page opened (or when it was created), for resetting
@@ -363,7 +363,7 @@ export async function setupForm(onSubmit, onFormatChange) {
 
     /** @param {string} name */
     const activate = async (name) => {
-        if (name === activeProfileName) return;
+        if (name === activeProfileName || !canResolveProfile(name, profiles)) return;
         await flushPendingSave();
         const profile = getProfile(name);
         activeProfileName = name;
@@ -472,17 +472,25 @@ export async function setupForm(onSubmit, onFormatChange) {
         listEl.replaceChildren();
         for (const name of [DEFAULT_PROFILE_NAME, ...Object.keys(profiles)]) {
             const isDefault = name === DEFAULT_PROFILE_NAME;
-            const isModified = !isDefault && JSON.stringify(profiles[name]) !== JSON.stringify(baselines[name]);
+            const isUnavailable = !canResolveProfile(name, profiles);
+            const isModified = !isDefault && !isUnavailable && JSON.stringify(profiles[name]) !== JSON.stringify(baselines[name]);
 
             const card = cloneTemplate("profileCardTemplate", HTMLElement);
             card.dataset.name = name;
             card.classList.toggle("active", name === activeProfileName);
+            card.classList.toggle("unavailable", isUnavailable);
             queryElement(card, ".profile-name", HTMLElement).textContent = name;
-            queryElement(card, ".profile-base", HTMLElement).textContent = isDefault || profiles[name].base === null ? "" : `based on ${profiles[name].base}`;
+            const base = isDefault ? null : profiles[name].base;
+            queryElement(card, ".profile-base", HTMLElement).textContent = base === null
+                ? ""
+                : isUnavailable ? `based on ${base} (missing)` : `based on ${base}`;
 
-            // The built-in default profile can't be changed
+            // The built-in default profile can't be changed; unavailable profiles can only be deleted
             queryElement(card, '[data-action="reset"]', HTMLButtonElement).disabled = !isModified;
-            queryElement(card, '[data-action="rename"]', HTMLButtonElement).disabled = isDefault;
+            queryElement(card, '[data-action="rename"]', HTMLButtonElement).disabled = isDefault || isUnavailable;
+            queryElement(card, '[data-action="branch"]', HTMLButtonElement).disabled = isUnavailable;
+            queryElement(card, '[data-action="duplicate"]', HTMLButtonElement).disabled = isUnavailable;
+            queryElement(card, '[data-action="export"]', HTMLButtonElement).disabled = isUnavailable;
             queryElement(card, '[data-action="delete"]', HTMLButtonElement).disabled = isDefault;
 
             listEl.appendChild(card);
@@ -518,7 +526,7 @@ export async function setupForm(onSubmit, onFormatChange) {
         chrome.storage?.onChanged?.addListener(async (changes, area) => {
             const switchedTo = changes.activeProfile?.newValue;
             if (area !== "local" || typeof switchedTo !== "string" || switchedTo === activeProfileName) return;
-            if (switchedTo !== DEFAULT_PROFILE_NAME && !(switchedTo in profiles)) return;
+            if (!canResolveProfile(switchedTo, profiles)) return;
 
             // Keep edits to the old profile, but don't overwrite the active settings the popup just wrote
             clearTimeout(saveTimer);

@@ -1,6 +1,6 @@
 import { getElement } from "../shared/ui/dom.js";
 import { getStorageItem, setStorageItem } from "../shared/storage.js";
-import { DEFAULT_PROFILE_NAME, resolveProfile, loadProfiles, loadActiveProfileName, saveActiveProfileName, persistActiveProfile } from "../shared/profiles.js";
+import { DEFAULT_PROFILE_NAME, canResolveProfile, resolveProfile, loadProfiles, loadActiveProfileName, saveActiveProfileName, persistActiveProfile } from "../shared/profiles.js";
 
 document.addEventListener("DOMContentLoaded", async () => {
     const enableToggle = getElement("enableToggle", HTMLInputElement);
@@ -73,12 +73,14 @@ document.addEventListener("DOMContentLoaded", async () => {
     const profileSelect = getElement("profileSelect", HTMLSelectElement);
     const profiles = await loadProfiles();
     for (const name of [DEFAULT_PROFILE_NAME, ...Object.keys(profiles)]) {
+        if (!canResolveProfile(name, profiles)) continue;
         const option = document.createElement("option");
         option.value = name;
         option.textContent = name;
         profileSelect.appendChild(option);
     }
-    profileSelect.value = await loadActiveProfileName();
+    const activeName = await loadActiveProfileName();
+    profileSelect.value = canResolveProfile(activeName, profiles) ? activeName : DEFAULT_PROFILE_NAME;
 
     profileSelect.addEventListener("change", async () => {
         const name = profileSelect.value;
