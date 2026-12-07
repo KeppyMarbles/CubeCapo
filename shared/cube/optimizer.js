@@ -67,7 +67,7 @@ import { getOrientationColors, getRestoringRotation, detectCubeSize, normalizeSc
 
 /**
  * @typedef ScrambleBreakdownEntry
- * @property {MoveStr} move The move for this step
+ * @property {MoveStr | "(start)"} move The move for this step, or "(start)" for the initial grip
  * @property {Transition} transition The transition occurring from this move
  * @property {number} addedCost The total cost of the transition
  * @property {CostDetails} [costBreakdown] Itemized breakdown of the cost components (fingertrick, grip, alpha, etc.)
@@ -682,6 +682,17 @@ export class ScrambleOptimizer {
         /** @type {ScrambleBreakdownEntry[]} */
         const breakdown = [];
 
+        if (candidate.startingGrip) {
+            const startGripCost = this.evaluator.config.grip[candidate.startingGrip] ?? 0;
+            breakdown.push({
+                move: "(start)",
+                transition: { next: candidate.startingGrip, type: "" },
+                addedCost: startGripCost,
+                costBreakdown: { grip: startGripCost },
+                isPartitionBoundary: false,
+            });
+        }
+
         for (let i = 0; i < candidate.scramble.length; i++) {
             const move = candidate.scramble[i];
             const transition = move.transition;
@@ -723,13 +734,13 @@ export class ScrambleOptimizer {
             : [candidate.startingRotation?.up, candidate.startingRotation?.front].filter(Boolean);
 
         const startGrip = options.showGrips && candidate.startingGrip ? [formatGrip(candidate.startingGrip)] : [];
-        const breakdown = this.analyzeCandidate(candidate, options);
+        const boundaries = candidate.partitionBoundaries || [];
 
         const moves = [];
         for (let i = 0; i < candidate.scramble.length; i++) {
-            if (options.showBoundaries && breakdown[i]?.isPartitionBoundary) moves.push("|");
+            if (options.showBoundaries && i > 0 && boundaries.includes(i)) moves.push("|");
             const move = candidate.scramble[i];
-            const transition = breakdown[i]?.transition;
+            const transition = move.transition;
             if (options.showGrips && transition?.regripPrompt) moves.push(formatGrip(transition.regripPrompt));
             moves.push(move.toString(options.wedgeNotation, this.options.cubeSize));
         }
