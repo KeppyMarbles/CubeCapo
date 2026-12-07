@@ -1,5 +1,5 @@
 import { ScrambleParser } from "./parser.js";
-import { detectCubeSize, getFinalOrientation, getRestoringRotation } from "./util.js";
+import { detectCubeSize } from "./util.js";
 /** @import { ScrambleOptimizer } from "./optimizer.js" */
 /** @import { Move } from "./move.js" */
 /** @import { ParseResult } from "./parser.js" */
@@ -94,7 +94,8 @@ export function serializeCube(cube) {
 }
 
 /**
- * Verifies every optimizer candidate produces the exact same cube state as the input scramble.
+ * Verifies every optimizer candidate's formatted output (both wedge and inverted-slice WCA notation)
+ * round-trips through the parser and produces the exact same cube state as the input scramble.
  * @param {ParseResult} parseResult
  * @param {ScrambleOptimizer} optimizer
  * @returns {number} Number of candidates verified
@@ -104,22 +105,22 @@ export function verifyCandidates(parseResult, optimizer) {
     const expected = createCube(n);
     for (const move of parseResult.moves) applyMove(expected, move);
     const expectedState = serializeCube(expected);
-    const originalFinal = getFinalOrientation(parseResult.moves);
 
     for (const cand of optimizer.candidates) {
-        const actual = createCube(n);
-        for (const rot of [cand.startingRotation.up, cand.startingRotation.front]) {
-            if (rot) applyMove(actual, ScrambleParser.parse(rot).moves[0]);
-        }
-        for (const move of cand.scramble) applyMove(actual, move);
-        const restore = getRestoringRotation(cand.finalOrientation, originalFinal);
-        for (const rot of [restore.up, restore.front]) {
-            if (rot) applyMove(actual, ScrambleParser.parse(rot).moves[0]);
-        }
-        if (serializeCube(actual) !== expectedState) {
-            const original = parseResult.moves.map(m => m.toString(false, n)).join(" ");
-            const candidate = optimizer.formatCandidate(cand, { showGrips: false, showOrientationColors: false, reorient: true });
-            throw new Error(`Cube state mismatch\n  Original:  ${original}\n  Candidate: ${candidate}`);
+        for (const wedgeNotation of [true, false]) {
+            const formatted = optimizer.formatCandidate(cand, {
+                showGrips: false,
+                showOrientationColors: false,
+                wedgeNotation,
+                reorient: true,
+            });
+            const reparsed = ScrambleParser.parse(formatted, { notation: "wca" });
+            const actual = createCube(n);
+            for (const move of reparsed.moves) applyMove(actual, move);
+            if (serializeCube(actual) !== expectedState) {
+                const original = parseResult.moves.map(m => m.toString(wedgeNotation, n)).join(" ");
+                throw new Error(`Cube state mismatch (wedgeNotation=${wedgeNotation})\n  Original:  ${original}\n  Candidate: ${formatted}`);
+            }
         }
     }
     return optimizer.candidates.length;
