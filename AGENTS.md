@@ -33,7 +33,8 @@ scramblemanip-js/
 │   │   ├── optimizer.js     # ScrambleOptimizer class: integer-based branch-and-bound search, partition sequencing, orientation search, candidate management
 │   │   ├── rotations.js     # Lookup tables for the search: cube orientations, face permutations from rotations, wide move rotations, all indexed by integer
 │   │   ├── parser.js        # ScrambleParser class: tokenization, recursive descent parsing for commutators/conjugates/groups, notation detection & normalization
-│   │   └── util.js          # Cube utility functions: normalizeScramble, getFinalOrientation, getOrientationColors, getRestoringRotation, detectCubeSize
+│   │   ├── util.js          # Cube utility functions: normalizeScramble, getFinalOrientation, getOrientationColors, getRestoringRotation, detectCubeSize
+│   │   └── verifier.js      # Arbitrary-NxN 3D-sticker cube simulator and candidate equivalence verifier (used by benchmark.js)
 │   ├── ui/
 │   │   ├── dom.js           # Type-safe DOM element getters & query helpers (getElement, getOptionalElement, queryElement, queryElementOptional, queryElements, cloneTemplate)
 │   │   ├── form.js          # Form handler: input parsing, cost config tab setup, profile list, highlights settings the active profile overrides, autosave to the active profile

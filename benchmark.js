@@ -5,7 +5,9 @@ import { ScrambleOptimizer } from './shared/cube/optimizer.js';
 import { ExecutionEvaluator } from './shared/cube/evaluator.js';
 import { defaultCostConfiguration, defaultFingertricks, defaultRunOptions, strategyPresets } from './shared/defaults.js';
 import { ScrambleParser } from './shared/cube/parser.js';
+import { verifyCandidates } from './shared/cube/verifier.js';
 /** @import { RunOptions } from './shared/cube/optimizer.js' */
+/** @import { ParseResult } from './shared/cube/parser.js' */
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -29,12 +31,13 @@ let totalCandidates = 0;
 /** @type {RunOptions} */
 const options = {
     ...defaultRunOptions,
-    ...strategyPresets.fast,
-    searchStartingOrientations: false,
+    ...strategyPresets.fast
 };
 console.log(options);
 
 const execution = new ExecutionEvaluator(defaultCostConfiguration, defaultFingertricks);
+/** @type {{ parseResult: ParseResult, optimizer: ScrambleOptimizer }[]} */
+const runs = [];
 
 for (let i = 0; i < scrambleLines.length; i++) {
     const line = scrambleLines[i];
@@ -45,9 +48,15 @@ for (let i = 0; i < scrambleLines.length; i++) {
     totalCost += topCandidate ? topCandidate.cost : 0;
     totalIterations += optimizer.iterations;
     totalCandidates += optimizer.candidates.length;
+    runs.push({ parseResult, optimizer });
 }
 
 const endTime = performance.now();
+
+let verifiedCount = 0;
+for (const { parseResult, optimizer } of runs) {
+    verifiedCount += verifyCandidates(parseResult, optimizer);
+}
 
 const totalMs = endTime - startTime;
 const totalSeconds = totalMs / 1000;
@@ -70,4 +79,4 @@ console.log({
         'Iterations / Second': Math.round(iterationsPerSec)
     }
 });
-console.log('SUCCESS: All 100 test scrambles processed cleanly!');
+console.log(`SUCCESS: All ${scrambleLines.length} test scrambles processed and ${verifiedCount} candidates verified equivalent!`);
