@@ -20,7 +20,7 @@ scramblemanip-js/
 ├── manifest.json            # WebExtension (Manifest V3) definition
 ├── assets/                  # SVG icons, used as CSS mask icons (link, unlink, github, copy, rename, file-export, trash-can, reset)
 ├── data/
-│   └── scrambles.txt        # 100 newline-separated 3x3 scrambles for testing and statistical analysis
+│   └── scrambles_NxN.txt    # 100 newline-separated WCA scrambles per cube size (2x2–7x7) for testing and statistical analysis
 ├── scratch/                 # Test script folder for agents. Excluded from git.
 ├── shared/
 │   ├── defaults.js          # Default configurations: `defaultColorScheme`, `defaultFormatOptions`, `defaultSearchOptions`, `defaultScrambleOptions`, `defaultRunOptions`, `defaultCostConfiguration`, `defaultFingertricks`, `strategyPresets`

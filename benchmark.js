@@ -12,7 +12,20 @@ import { verifyCandidates } from './shared/cube/verifier.js';
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 
-const scramblesPath = path.join(__dirname, 'data/scrambles.txt');
+const sizeArg = process.argv[2];
+const sizeMatch = sizeArg ? /^(\d+)(?:x\1)?$/i.exec(sizeArg) : null;
+if (sizeArg && !sizeMatch) {
+    console.error(`Invalid cube size argument "${sizeArg}". Expected a size like 3 or 4x4.`);
+    process.exit(1);
+}
+const cubeSize = sizeMatch ? Number(sizeMatch[1]) : 3;
+const sizeLabel = `${cubeSize}x${cubeSize}`;
+const fileName = `scrambles_${sizeLabel}.txt`;
+const scramblesPath = path.join(__dirname, 'data', fileName);
+if (!fs.existsSync(scramblesPath)) {
+    console.error(`Scramble file not found: data/${fileName}`);
+    process.exit(1);
+}
 const rawScramblesText = fs.readFileSync(scramblesPath, 'utf8');
 
 const scrambleLines = rawScramblesText
@@ -20,8 +33,8 @@ const scrambleLines = rawScramblesText
     .map(line => line.trim())
     .filter(line => line.length > 0);
 
-console.log(`Loaded ${scrambleLines.length} test scrambles from scrambles.txt.\n`);
-console.log(`Running optimization suite on ${scrambleLines.length} 3x3 scrambles...`);
+console.log(`Loaded ${scrambleLines.length} test scrambles from ${fileName}.\n`);
+console.log(`Running optimization suite on ${scrambleLines.length} ${sizeLabel} scrambles...`);
 
 let startTime = performance.now();
 let totalCost = 0;

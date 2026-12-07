@@ -1,0 +1,100 @@
+D2 L2 B2 L2 F2 L2 D F2 U' L2 U B R2 U R2 L' U B2 U R U2 Fw2 D' Fw2 R F2 D' Rw2 Uw2 Rw2 B2 R2 D2 Fw' L F' Uw2 R2 Uw Fw Rw D2 B2 Fw Rw2
+R2 L U' R2 B2 D' B' R U2 F2 L D2 B2 L' F2 R' L F' Uw2 F' R Fw2 Rw2 B D2 R2 D2 B' Uw2 L' U Fw2 R U2 R Uw R' Fw Rw D2 B2 Fw2 D2
+D2 L2 B' L2 F2 D2 L2 F' D2 B D2 R2 D R' L F' D F' B2 R D Rw2 Uw2 R F2 U' F2 Fw2 R U' R' F' R2 B' Fw' U2 R' Uw B Rw2 B2 Fw' Rw D
+R2 U2 B R2 L2 B D2 R2 L2 B2 R2 L D' R D R F' L2 B2 U2 D Fw2 Uw2 L F' Uw2 B L2 Rw2 F R' Uw2 F2 R Uw L B Uw2 F2 Rw' F' B Uw Fw' Rw2 B'
+B R D' R2 U' L D' R F B2 U F2 D F2 U2 B2 U' F2 U' L2 D' Rw2 Uw2 R' U L B2 R Fw2 L' U2 L' D F Rw2 Fw R D B2 Uw Rw' D' L2 Uw L' D2
+B2 U2 L2 B2 D2 B R2 B R2 D2 F2 R F2 B D R D2 F2 R' B Rw2 Fw2 L Uw2 B2 R F' B' L B' Uw2 R' B Uw' R' F2 Fw2 D2 F' Fw' L' Rw Fw Uw' F'
+R2 L2 D B2 R U' L U' B' R D2 B2 D2 F2 R' B2 R' U2 R' B2 D2 Fw2 U F' B2 Uw2 B2 Fw2 U' B' L2 B' Fw2 U' L' D Uw2 L2 Rw' D Fw L' Uw2 Rw2 U Rw
+R U R U D2 B2 R B' U2 D' R' B2 L B2 L' U2 F2 R2 U2 R2 Uw2 F' Fw2 D' F' Rw2 D' F' B' Fw2 R2 Uw2 F2 Rw Uw2 Rw D Fw2 L' D2 R2 Fw D2 Fw2 Uw2
+D2 F2 B2 D F2 U2 D F2 D' B2 L' D' R B L2 U' L D F' Fw2 D' B' Fw2 L2 U' L2 Uw2 B Uw2 B' L2 Rw' F2 Rw' D Uw Fw' D Rw2 F D' B2
+D2 F L B2 U2 L' F2 R' D2 L B2 L D2 R' B' D R2 D2 B' L2 B Fw2 D' B Rw2 Fw2 D2 R2 D' F2 U' B' R' Rw' D L' B2 U2 B Fw D2 Rw Fw' D F2 R2
+L' F' U2 F2 L B2 R' U2 R' L2 F2 L D B' R2 F R' D B2 U' Rw2 Fw2 R U L U R Rw2 B2 U' L Rw2 Fw U2 Fw2 Uw2 B' U Rw F Fw' Uw L2 D
+U2 L U2 D2 F2 D2 L U2 L2 F2 R D L2 B2 R F U B U2 F2 L' Uw2 R' Rw2 F2 U2 L' Rw2 Fw2 L2 U Fw2 L' Fw' L Fw' L' B Uw' L Fw Uw' Fw D Uw2
+R' L2 D2 B' D2 L2 F2 B U2 D2 L2 F2 U2 R U2 B D' B D' L' B' Rw2 Uw2 Rw2 U2 D F Fw2 L2 B' U Uw2 L' F Rw D' Fw2 L2 Uw R2 B' Rw2 Fw' Rw' U
+R F L B2 U' L2 U2 R2 D2 B2 D' B2 D R L2 F' D B2 U' F' L Rw2 U2 Fw2 L D2 B2 Fw2 D L' F2 Fw2 U' R B Fw' U Uw' Fw D F R' Fw U Uw
+U' R2 F2 D' B2 U L2 F2 R2 U R U2 L' F' D R U B L2 D2 Uw2 Rw2 U F2 Uw2 Fw2 D F R2 U F' B2 L' F2 Rw' D' Uw2 Fw R2 Rw Fw R2 D2 Rw'
+R F' D R2 F2 L' F2 L' B2 D2 L' D2 L' B' L U' F L' D L Fw2 L Rw2 D Fw2 L2 D Rw2 D R' U R2 Fw' Uw2 F2 D2 L Uw L' Rw' U2 D2 Fw' L2
+R' B' L2 U2 B2 U2 R' D2 R2 F2 L2 B2 L' U2 D R' F D B L Uw2 Fw2 D L2 D' L Rw2 F2 U L D' Uw2 Fw' D Fw U' Fw' Uw B2 R2 Rw B2 Fw Rw2
+D2 F U2 B R D B U2 R' D2 R' U2 L' D2 F2 L2 F2 R' U2 F Rw2 U' F2 Uw2 B2 L' Fw2 D' Fw2 R2 Fw2 R B U2 Fw D2 R' F2 Uw' F B2 Fw' Rw U2 Fw D
+D' L2 U L2 U' B2 R2 F2 L2 U2 D' L' U F L F L' B U D B2 Fw2 L2 Rw2 D' L B2 Rw2 U F2 Rw2 Fw2 L Fw' D' B2 Fw2 R Fw U' Uw Fw Uw2 Rw2 U2 Fw2
+F2 R' F U2 B2 U2 B2 L2 U2 L2 B' U2 F' U2 R U' D2 F D2 L2 F' Uw2 L Fw2 Rw2 B R B2 Uw2 Rw2 U2 R L2 Uw' L2 F' U D L Rw' D2 Rw' Uw2 Fw D' Fw'
+U' R' D L2 U2 D' B D' F2 R D2 B2 R F2 R F2 B2 D Fw2 Rw2 Uw2 B2 U2 R' Uw2 Fw2 L Rw2 F Fw2 R' U' L2 Uw' Rw2 F' U2 Fw D2 Uw2 L' Fw R Uw
+D L2 U' F2 U' L2 U L2 U' R2 B2 D B D B' R L D B L' B Uw2 L2 Uw2 L U2 L' Fw2 D Fw2 L U D' Fw' Rw2 U2 L Fw' L D Uw F Rw' Uw' F D'
+R' U2 F' U2 D2 R F2 R' D2 R D2 L U2 R F' U R' U' R2 B' U' Fw2 D Rw2 B Rw2 U F' B D' F D' L B' Rw U D Rw2 Fw' Uw' Rw B2 Uw' R F
+L B2 R' U2 D2 R' B2 D2 F2 D2 L2 F' L' D B' R' L' B2 R2 B' D2 Uw2 L F Uw2 F B' L' Fw2 R' Rw2 D2 R' Uw R F2 U2 Fw2 L Rw F2 D Rw' Uw' F' R2
+U2 F' U2 F2 R2 F' L2 U2 D2 B' U2 D F2 U D' L' D2 B' R' D' Uw2 F' D Uw2 B U' Rw2 Fw2 D' F Uw2 Fw2 D Rw D Fw2 D' B Rw B2 L Fw' D R U2
+D' F' U' B' L2 F' R2 L2 F R2 U2 B U R F R B' U' L' Rw2 Fw2 R D' Rw2 U B2 R2 B2 R' Uw2 Rw2 Fw R F' R2 F U Uw' B2 Uw' L' B Rw' D
+F L B' R2 U2 L D' R' F2 D2 L' F2 R U2 R' D2 R2 B2 R' U Rw2 Uw2 Fw2 D2 F' R L2 Rw2 D2 Fw2 R L' Fw2 Uw R L Fw2 Uw' F' Fw' Rw' Fw' R' L Uw2 F'
+L2 F L2 U2 L2 B2 L2 D2 B R2 B' D' L2 B D' R2 U' F' D' R' Fw2 Rw2 Uw2 F Fw2 R' B Uw2 L2 F L2 B2 R' Uw' R' U' L2 Uw' Rw' Fw2 D' Fw R' Uw F'
+U2 D2 F B2 U2 F D2 B' U2 R2 F' U' B' R' D2 L F B' U' D Fw2 L' F Rw2 D2 Uw2 F' Fw2 L2 D2 R' Uw2 R Uw F Uw2 B L B2 Rw' U2 F' Fw' Uw' B R
+R2 F' U' R2 U2 F2 U2 R' D2 R L2 U2 L D' R2 B D2 F2 D R' Rw2 D Rw2 Uw2 R' D' Fw2 L' U' Rw2 D2 Fw Uw2 B R' U' Rw Fw2 Rw B2 Rw' D' Fw2
+F U2 D' F2 D2 L2 F' R B D2 F' U2 R2 B2 R2 L2 D2 B L2 Fw2 R D' Fw2 Rw2 D' R L2 B2 D L' F' D' Fw U Fw' Uw2 Rw Fw' D2 Rw' U2 Uw F'
+B2 L U' B R' B' D' B L U' R2 F2 U2 L2 B2 D2 R2 B2 L2 F2 Uw2 F Uw2 F' Fw2 U B2 Rw2 F R2 B' Rw2 Fw2 Rw U R L Rw2 Fw Rw' Uw2 Fw2 U' F2
+F2 D2 L F2 R U2 D2 L D2 L2 U B2 L D L' U F R' B' D' Fw2 D' F' B' Fw2 U' Rw2 U' F2 D' Uw2 Fw2 L' Rw F' Fw2 R' B2 Uw Rw' Uw' R2 L' Fw R2
+F' R2 L B2 D2 R2 U2 D' R2 F2 D2 B2 D R2 B R' D R2 L' F R Fw2 Rw2 U F2 L D2 Rw2 U2 Fw2 Uw2 L' D' Rw2 Fw' R U2 Fw2 D' Fw' Uw L B Rw' B' Uw2 Rw2
+B2 R' D' L2 U' B2 U2 D' F2 L2 U' R2 B2 U' R' B U' F U B' L2 Fw2 R2 Uw2 R U2 D2 Uw2 L' D' R L' D' Fw L2 Rw2 U B Uw' B R' Rw' Uw' B2 U2
+R2 D B R B2 R' L2 F D F2 R D2 R' D2 L' U2 F2 L U2 R2 F2 Fw2 Rw2 D' Fw2 R2 F2 U' R U2 L' Uw2 Rw2 B Fw' L2 U L B Uw B' Fw Rw2 B2 U' Rw2
+L U' D' B2 L U F U' F2 L2 U F2 D2 L2 D2 R2 B2 R2 U' B Fw2 L2 D Uw2 R Fw2 U' B2 D2 Fw2 R F2 B U Fw' L2 U2 Rw D' Rw2 D F2 Rw' Uw F
+R2 U R2 F2 D2 R2 B2 D' L2 D' B2 D2 R' D B' D' R2 B2 L D' R Rw2 U L' Rw2 Uw2 R' D R2 D Fw2 Uw2 F2 Uw2 Fw D R' F' Fw2 Rw Uw B' R2 Rw Fw U F2
+U' L' D F' U' B' U' R2 U L2 U L2 F2 U' L2 B2 D B U' Rw2 U2 D' R Rw2 Uw2 Fw2 L' Fw2 U2 D' L' U' Fw' U F D F Uw B' L2 Uw Fw' R Uw L2
+U B R2 D2 F2 L2 D2 B' D2 R2 D2 F' R' B2 D' L' F R2 B2 D Fw2 L' Uw2 R' L2 D L' Uw2 R' L' B2 Rw2 Fw L' D2 B' Fw R2 Uw' Rw' U' D2 B2 Rw2 Fw
+F' U2 R2 L B2 R' F2 U2 L2 U2 R' D' B' U' R L' D' R2 F2 U Fw2 U' R Uw2 B2 L' D2 L2 Fw2 D' R2 B2 R' Fw U' F' L B R' Rw B Uw' R' U2 Rw2 Fw2
+U' R2 B2 R L2 B2 L' F2 U2 F2 U2 D2 R' F L2 D R' F2 U B U' Rw2 U' L2 U2 Rw2 Uw2 B2 D2 F' R2 Rw2 F2 Rw' B U' Rw F' Uw F' Fw' U L Uw2 Fw2
+D F2 U' F L2 B R U' B2 U' L' D2 R' B2 D2 F2 U2 L U2 B2 L Uw2 L' U' Uw2 B2 Rw2 U' L D Rw2 U D Fw L' Uw2 Fw R' Uw Rw' F2 D2 Fw2 L Uw
+F D2 L F2 B2 L' F2 R2 U2 R D2 L' D2 B D' B2 U' B' L2 B' Uw2 Rw2 F R Fw2 Uw2 L2 B2 R Uw2 Rw2 B2 Uw F2 L2 B R Rw Uw' Rw D2 Rw2 B Rw'
+R U2 R2 U2 B2 R2 D F2 U' F D' R2 F' L D' B' L2 Fw2 U Fw2 U2 R' Rw2 U2 D B2 Rw2 U2 L' Fw' U2 B2 Uw2 B' Uw' B' Rw2 F B' Fw U' Fw
+F2 D L2 B2 L2 D2 R2 D R2 B L' D2 B2 U' L' D' L' D2 Fw2 U Rw2 Uw2 R2 B2 Rw2 D B Fw2 D F2 Uw2 L Rw' D2 B R2 Fw U Uw2 Rw B L D' F2
+F' U' L2 F2 D2 L2 U R2 U B2 D2 B R' F L' U' F' L D' F' Uw2 Fw2 U' Fw2 L B2 Fw2 R' Rw2 D' R2 L F2 Fw U' L' Fw2 L2 B' Uw Fw U2 Rw Uw F D2
+B2 R' D2 B R' F L' F U R2 F2 U L2 D2 R2 U F2 L2 D' B2 Fw2 Rw2 U' L2 U' F' Rw2 U2 B Fw2 R2 D2 Rw B' U' D' R' Rw2 Uw' Fw' D' Uw' R' Fw2 R
+D' R2 D2 F' U' R' F L' U D2 R2 L2 F B2 R2 U2 R2 D2 B2 Uw2 B' L2 D' Uw2 Rw2 D L2 F B' D2 F Rw B R' B2 D Uw Rw D' L2 Uw2 Fw2
+L D2 B2 D2 F L2 B' D2 B' R2 B' R U L2 F B D' F2 B L Uw2 L Rw2 U2 D2 L' F' L2 Fw2 Uw2 F B' D' F2 Uw' R2 F Uw2 R2 Rw Uw R2 D Uw2 B
+R2 B' U D' R F2 U R L' U2 D2 F2 U2 B U2 B2 U2 B L2 Rw2 D' L F2 D' Rw2 U2 Uw2 L Uw2 Rw2 Fw' U' B' D L2 Fw Uw L' F2 B R2 Fw
+B2 L D2 F2 R2 U2 B2 R2 U2 D2 R' U' B' U2 R' D R' B L2 D Fw2 R U Fw2 R' L Rw2 U' Fw2 R' B2 U2 Fw L2 D' F Rw2 F2 Uw' F' Rw' Fw2 Uw' B' R2
+D' L2 F2 U2 D2 R2 L' F2 R2 D2 L' D' B' L2 D' R2 D2 L U Fw2 U' L Rw2 D L' D Fw2 L D' R2 Rw2 Fw U' Fw2 Rw' Uw L B2 L D2 Fw' L2
+R F' D R2 U R2 D B2 L2 F2 B2 L2 D B2 R' B' L2 U F' D2 B Fw2 U2 L Fw2 D Rw2 B2 L2 U' B2 L Rw2 Fw' R' F2 L' D2 B Fw Rw' D R2 Rw2 Fw' R2
+R D' B2 R2 B2 U2 F2 D F2 R2 F2 R B R' B2 R2 U L B' Rw2 D2 Fw2 U Rw2 D' R' L U Rw2 D B2 R' Fw' U' F2 Rw2 F2 D Fw' Uw Rw2 Uw Rw' F2
+R' B U' D' F R U2 B' R' F2 R' L2 B2 U2 B2 R U2 D' Rw2 U' R2 Uw2 R' Fw2 D' F2 R' U2 Uw2 Fw D L2 U2 Fw2 R' Uw' R' Rw Fw' Rw2 F' Uw B
+L' F' U' B2 R2 D2 L' F2 U2 L2 U D2 L' F' R' D F U Uw2 F D2 Fw2 D2 F Rw2 U2 F L Rw2 B U' Uw F B2 Uw' Fw' L2 U2 F2 L' Fw2 Uw'
+U2 D' L B2 R B2 L' U2 D2 L' F2 U' F L' B' L2 D R B' U2 Rw2 F' L2 Fw2 Uw2 L U2 B2 Fw2 U2 F Fw2 Uw R' F2 B' R' Uw Rw' Uw' R Uw2 F Fw D'
+D' R U2 B2 U F L U R2 F L2 B D2 B' L2 B' L2 F2 R2 D Uw2 Rw2 U2 R' Uw2 B' D2 Rw2 D2 Rw2 B' L' Uw' R' U' R Rw2 F Fw' L Fw Rw Uw B D'
+L2 D B2 L2 B2 R2 B2 L2 U' F2 U' D' F D R F2 R2 D' F L U Uw2 R' D2 Rw2 Uw2 Fw2 Rw2 D Rw2 F2 R Uw2 L Fw U2 D' Rw2 D B R' Rw' F' Uw Rw2 F2 R
+U D2 F U L' D2 L F R' U2 L' U2 D2 B2 R U2 D2 R' F' Uw2 L Rw2 Fw2 D' R' B2 Fw2 D2 F2 L Uw2 Fw U Rw2 B2 Fw Rw2 B Fw' D2 Rw D2 Rw' Uw
+R B2 R' F2 L2 B2 L F2 U2 R F' U' R' F' D2 F2 L F' R' B' Uw2 L Uw2 Fw2 L U2 R U Uw2 F2 Fw2 R' F' Uw2 R2 Fw' U2 L2 Uw L' B' Uw' Rw' D2 L2
+F2 U2 F' D2 F U2 B' R2 U2 B' R2 B2 D' R' B2 L2 F2 L' U F2 U' Rw2 Uw2 F Rw2 B' L' Fw2 L B R' U2 F2 R Uw' F' R' D' L' Fw2 Uw' Rw' Uw Rw D2 Fw' U2
+D' B2 R D2 L' F' R F2 B D B2 U2 F2 D' F2 D' L2 U F2 R L2 Rw2 Uw2 R D2 B2 Uw2 Fw2 L' B Uw2 Rw2 Uw' R F2 Uw2 R' F2 Rw' F2 Rw2 Fw' L' D2
+F2 R2 L' F2 L' U2 R U2 R F2 B' D2 R' B U D L' U2 B2 U' Uw2 F2 L B Rw2 Fw2 D2 Uw2 L F B2 Fw2 U2 D' R L' U2 Uw L2 Rw Uw' B Rw2 D2 B
+F2 R2 F2 U2 L2 D L2 U F2 D2 L' F' U D F' R' B' R' F' Fw2 Rw2 Uw2 B' U2 L F2 Uw2 R' F' R' Uw2 F2 Uw' L F2 Fw2 Rw2 F' U Fw R' Uw' R' B'
+B2 D F' L' F2 B D' L B' L2 D2 B' U2 F R2 F U2 D2 F2 D2 Uw2 Rw2 D R Rw2 U2 B2 L2 Uw2 R F2 Fw2 R2 B L' B' Fw' U' Rw D2 Uw' Fw' Uw Rw U' D2
+D2 R U2 R' D2 R' U2 R' F2 D2 L2 B L2 F R2 D2 L' D R D Fw2 L Uw2 L D' R L2 Rw2 F2 U2 D2 Fw' D2 R2 F2 Fw Uw' Rw' D2 L2 Uw' F U2 D'
+R' F' L2 U2 L' U2 L' U2 R2 D2 B2 R2 F' B2 D' L B' L2 F' L2 Fw2 R' Uw2 L D' R2 L2 Rw2 Fw2 U' L2 Uw2 L B' Fw L2 Fw' D2 Fw Uw' Fw' D' L Uw B2
+B2 U F D2 L' B' L U F' U2 D' B2 R D2 B2 L2 D2 B2 U2 L D2 Rw2 U2 Fw2 R' D' Uw2 R' L' F2 L2 U2 Fw D B' L2 U R' Uw L Fw Rw2 U Fw2 R'
+D2 B U D2 B' R L' F' D' B' L2 F D2 L2 B2 L2 B' L2 F' U2 D2 Fw2 Rw2 B' Fw2 L' U2 Fw2 R Uw2 F Uw' B' U' L2 D Uw2 F Fw Uw R Fw' D B L
+L2 F2 L2 F' U2 R2 F' L2 U2 B2 D2 F' L U D R' F B2 D R2 D2 Fw2 D Fw2 Uw2 R2 F B' D B Fw2 U B2 Rw' F R Uw2 Rw' B2 Fw Rw' U' L2 Uw F' L
+U2 R B' U2 L2 D2 B' R2 F' B2 D2 F' U2 L2 U B R' B D' R2 F' Rw2 Fw2 R Fw2 Uw2 L2 D' R D B2 R' F2 Fw R2 D' F' L' Fw Uw' Rw F' L' Rw' Uw
+R2 D' L2 F' U2 B' R2 F' U2 L2 D2 L2 D2 L B U' B' R2 F2 R Fw2 D' Uw2 B D2 Uw2 F' Fw2 D' Rw2 D Fw2 D Rw U2 D Rw B2 Rw Uw' F' Fw2 R D2 Rw Fw2
+F2 B2 D L2 U R2 F2 D F2 R2 F2 D' B R2 U F D R L2 B2 D Uw2 F L' U2 Uw2 L Fw2 L B2 Fw2 Rw2 Uw2 L' U' F Uw' L Uw' Rw Uw2 Rw F' Fw' L2 Rw2
+F2 B2 D L2 U2 F2 B2 U B2 D' F2 L U F' R B U' R2 L2 U2 L' Rw2 D Uw2 Rw2 U D' R L U Fw2 R2 Fw2 D' Fw R' U' F U D Rw Uw' F' Uw' R' Rw' D
+D2 L2 D2 B2 R' B2 R2 B2 L F2 R2 B U F R' L D F L' D Rw2 U' L2 Fw2 R' Uw2 Rw2 Fw2 U L F2 Uw2 Rw2 Fw' L2 U' Fw' U' B2 Rw' Uw' L' Fw2 Uw' R' D
+B2 U F2 B2 U2 R2 F2 R2 B2 D' L U B' U D B2 R' U2 R' Rw2 U' F' R2 D2 Fw2 D F Fw2 Uw2 F2 Rw F U2 Rw Uw R' D' Fw' D' Fw2 R
+U' R2 B R B2 L B2 R2 U2 B2 U2 D L D2 F' U R2 B2 Uw2 R' Rw2 Fw2 U' Uw2 B2 D Uw2 R' D R' Fw' Rw2 F' D2 Uw2 B' D' Uw' R2 Fw Rw Uw R2 L2
+U L' D' F' R F B' L F' L2 D' L2 D' R2 D' L2 F2 D2 F2 D Uw2 Rw2 D Uw2 B2 Rw2 U Rw2 F2 B U2 Rw' F2 L2 U B' Rw2 Fw R2 U' Rw' F2 B L
+D' L' B2 U F2 R2 D F2 U D2 R2 L2 F2 D' F' D' L U B' U Uw2 R Rw2 U2 B R L2 Fw2 Rw2 U2 L2 Uw2 R2 Uw' F2 Fw2 R' B' Rw F L' B Uw' Fw U2
+L U F B2 D2 F' R2 B' L2 U2 B' L' U F D2 R2 L' U R Rw2 F Fw2 R Uw2 Rw2 F' B2 D2 Fw2 D2 R2 D' Uw L F U2 Uw' Fw' Uw R' Uw' L2 Fw2 U'
+R2 B' R2 B' U B' L D' F2 D' F2 R2 U' F2 L2 D2 B2 R2 U' F U Rw2 Uw2 Rw2 U' L Fw2 L2 D' R2 D Uw2 R F' D2 Fw' R Fw' L2 Uw Fw U2 F2 B2 Uw' Fw2
+F' R' U L' F' R U R2 F' L2 F' D2 F R2 B2 D2 F R2 D2 R Fw2 U Fw2 L Uw2 Rw2 D2 R' Rw2 Fw2 R' L Fw U2 R Uw2 F' Fw2 D2 Rw' Fw Rw' B D Uw2
+F2 U2 L' U2 L B2 U2 F2 L U2 L' U B2 U B' L B U R2 Fw2 L' Uw2 F' Rw2 F B R' Uw2 Rw2 B2 L' F' U' R' B Uw' Rw2 F2 B' Rw' Fw' Rw2 Uw B2 Uw'
+F2 R U2 R' D2 L' B2 L2 F2 U2 B2 L U' D' B' U' R' F2 U L F' Uw2 F U Rw2 B D2 Fw2 D2 Fw2 U F' Rw F' U2 R' U Rw' B' D' Fw L' U Rw Uw'
+F2 R2 D' L2 U R2 D' R2 D2 F2 L' F U2 D2 R' L2 B' U R L' Uw2 F' U Uw2 F' U Uw2 F Fw2 Rw2 B2 L Rw2 D F' L Rw U' Rw2 F Fw Uw Fw2 Uw F2
+D2 F U2 D2 L2 U2 F' U2 B U2 B2 U2 D' F R' L D R' B L D' Uw2 F' R L2 Rw2 B' R2 Rw2 B' U2 R' Uw2 R' Uw Fw2 D Uw' F2 L U2 Rw' Uw2 Fw' Uw' B2 L
+F R2 F2 R2 D2 F' D2 F2 L2 F R2 B' D L U2 B2 D2 F' U R2 L' Fw2 U F2 Rw2 U2 R Uw2 R2 U' B2 L2 F Fw' L' D F Rw2 D' F' Rw B D F Fw L'
+B' R2 B2 U2 F D2 F' U2 D2 F L' B D2 L D' R F2 B L2 Fw2 D' F2 Uw2 F' L2 F D' Fw2 D R2 D' Rw B2 Rw B' R L Rw D' Uw R F' Rw
+D2 B2 L2 U2 B' U2 L2 F' R' L2 B' U R U' F U' F B2 U Rw2 Uw2 F' R Uw2 F R U2 F B' L U2 Uw' R2 B D Uw' Rw U' F Fw2 U' Uw' B
+F R2 F' R2 B L2 B' R2 U2 B' R2 U2 D' R2 L' U' R2 D2 L B' D Uw2 R2 Fw2 D L2 F U2 B Rw2 B' Fw2 Rw F2 B' L Uw2 R2 Uw' F Uw' Rw' Uw' Fw2 Rw'
+D2 B' U' D2 R F2 L2 F2 U2 F2 B2 L' B2 R' B' U F R F2 B2 D2 Uw2 L Rw2 B Uw2 L' Fw2 U2 Uw2 B' Uw2 R2 Uw' B2 D' F Uw' Rw2 U Fw' U2 B' Uw L'
+R F B2 U' L' D2 B' U' F' U' B2 R2 F2 L2 U2 F2 U L2 B2 U' L2 Fw2 Rw2 U L' D F2 R' U' Fw2 U' Fw2 R2 U Fw' Rw2 B2 U' R' Fw L' F' Rw' Fw' D' L
+U F2 D2 R2 U L2 U F2 U B' L U' D' L U2 B' R' B2 Fw2 R D2 L F' Uw2 R Fw2 Rw2 D2 F' L' B2 Uw F L B Uw F2 R2 Rw' D F' Rw Fw Uw2
+B' L B R' U' L F R L2 F L2 F' L2 D2 R2 L2 F D2 F2 D2 Rw2 D Uw2 L Fw2 U2 R U' B2 L Fw2 Uw2 B D R Fw L2 Rw Fw' U B L Rw' B D'
+F2 U2 F L2 B U2 F L2 F2 U R B2 U F2 R U' B U2 F' Rw2 Uw2 R U2 B2 L' F' Fw2 Rw2 B R F' Uw' L2 D2 F' R' Fw Rw2 D L2 Fw' D Fw'
+L2 F2 D' F2 B2 D F2 U2 B2 R2 U2 R2 B' R' F2 U L' U2 R L2 Fw2 L D' Fw2 U B2 L B2 Uw2 R' Uw2 Fw2 R Fw' U' R' F2 Rw2 F' Uw F' Rw D' Fw2 R2 Uw
+F R' B' L2 D2 R2 U' R2 D R2 L2 D2 B U' B2 R' L2 U F Uw2 Fw2 R2 F' D' Uw2 F' Fw2 D F2 U' Uw2 F Rw U2 L' D2 R2 L' Uw' L2 Fw' R Uw' Fw U2
+R2 B' L2 F2 D2 F' D2 B D2 B' D2 B R U2 R2 U B L' F R U' Uw2 F L Uw2 R2 Rw2 F R B L' U2 F Uw' B' Uw2 F U2 D Rw' Fw' Rw2 Fw U2 R2 L'
