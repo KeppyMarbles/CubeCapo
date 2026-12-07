@@ -90,108 +90,11 @@ export async function setupForm(onSubmit, onFormatChange) {
 
     const form = getElement("costForm", HTMLFormElement);
 
-    {
-        /** @type {Record<string, string>} */
-        const formAlias = {
-            "regrip": "Base Regrip",
-            "regripPerStep": "Regrip Per Step",
-            //"double": "Double Move",
-            "repeatPenalty": "Repeat Penalty",
-            "perSliceFingertrick": "Slice Fingertrick",
-            "handedness": "Dominant Hand",
-            "rotation": "Rotation",
-            "rotation_double": "Double Rotation",
-        };
-
-        /** @type {Record<string, string>} */
-        const formTitles = {
-            "regrip": "Cost of a full hand regrip (e.g. going from front thumb to back thumb)",
-            "regripPerStep": "Multiplier on top of base regrip proportional to the distance moved (e.g. front thumb to up thumb is 1 step, but front thumb to back thumb is 2 steps)",
-            //"double": "Cost of double move relative to a single move",
-            "repeatPenalty": "Cost penalty for doing the same fingertrick twice in a row",
-            "perSliceFingertrick": "If fingertrick cost should be applied for each effective slice",
-            "handedness": "Choose dominant hand for fingertrick tiebreaks. Currently has minimal effect due to lack of slice moves. Change fingertrick costs to see more or less of a certain hand.",
-            
-            "x": "Cost to perform an X rotation",
-            "y": "Cost to perform a Y rotation",
-            "z": "Cost to perform a Z rotation",
-            "rotation": "Cost to execute a single 90° full-cube rotation",
-            "rotation_double": "Cost to execute a double 180° full-cube rotation",
-        };
-
-        /** @type {Record<string, string>} */
-        const formTypes = {
-            "perSliceFingertrick": "checkbox",
-            "handedness": "select"
-        };
-      
-        /** @type {Record<string, (key: string) => number>} */
-        const columnClassifiers = {
-            "alpha": (key) => ["x", "y", "z"].includes(key) ? 2 : (key === key.toLowerCase() ? 1 : 0),
-        };
-
-        for (const [groupName, groupValue] of Object.entries(initialConfig)) {
-            const groupDiv = queryElementOptional(form, `[data-group="${groupName}"]`, HTMLElement);
-            if (!groupDiv || typeof groupValue !== "object" || !groupValue) continue;
-
-            const getColumnIndex = columnClassifiers[groupName] || (() => 0);
-            /** @type {Map<number, HTMLDivElement>} */
-            const colMap = new Map();
-
-            // Costs that have a left/right mirror are edited as linked pairs
-            const pairGroup = COST_PAIR_GROUPS[groupName];
-            const pairedKeys = new Set(pairGroup ? pairGroup.pairs.flatMap(pair => [pair.left, pair.right]) : []);
-            if (pairGroup)
-                groupDiv.appendChild(buildCostPairs(groupName, groupValue, pairGroup));
-
-            for (const [key, val] of Object.entries(groupValue)) {
-                if (pairedKeys.has(key)) continue;
-                const colIdx = getColumnIndex(key);
-                if (!colMap.has(colIdx)) {
-                    colMap.set(colIdx, cloneTemplate("costColumnTemplate", HTMLDivElement));
-                }
-                const colDiv = colMap.get(colIdx);
-                if (!colDiv) continue;
-
-                const isSelect = formTypes[key] === "select";
-                const label = cloneTemplate(isSelect ? "costSelectTemplate" : "costInputTemplate", HTMLLabelElement);
-                // Text goes before the control, which is already inside the label
-                label.prepend(formAlias[key] || (groupName === "fingertrick" ? formatFingertrick(key, false) : key));
-                label.title = formTitles[key] || "";
-
-                if (isSelect) {
-                    const select = queryElement(label, "select", HTMLSelectElement);
-                    select.name = `${groupName}.${key}`;
-                    select.dataset.path = `costConfig.${groupName}.${key}`;
-                    select.value = String(val || "right");
-                } else {
-                    const input = queryElement(label, "input", HTMLInputElement);
-                    input.type = formTypes[key] || "number";
-                    input.name = `${groupName}.${key}`;
-                    input.dataset.path = `costConfig.${groupName}.${key}`;
-                    if (input.type === "checkbox") {
-                        input.checked = Boolean(val);
-                    } else {
-                        input.step = "0.5";
-                        input.value = String(val);
-                        input.dataset.valueType = "additive";
-                    }
-                }
-                colDiv.appendChild(label);
-            }
-
-            // Append columns sorted by index
-            if (colMap.size > 0) {
-                const gridDiv = cloneTemplate("costGridTemplate", HTMLDivElement);
-                const sortedIndices = Array.from(colMap.keys()).sort((a, b) => a - b);
-                for (const idx of sortedIndices) {
-                    const col = colMap.get(idx);
-                    if (col) gridDiv.appendChild(col);
-                }
-                groupDiv.appendChild(gridDiv);
-            }
-        }
-    }
+    // Costs that have a left/right mirror are generated as linked pairs
+    const gripGroupDiv = queryElementOptional(form, '[data-group="grip"]', HTMLElement);
+    if (gripGroupDiv) gripGroupDiv.prepend(buildCostPairs("grip", initialConfig.grip, COST_PAIR_GROUPS.grip));
+    const ftGroupDiv = queryElementOptional(form, '[data-group="fingertrick"]', HTMLElement);
+    if (ftGroupDiv) ftGroupDiv.prepend(buildCostPairs("fingertrick", initialConfig.fingertrick, COST_PAIR_GROUPS.fingertrick));
 
     applyScrambleOptionsValues(await loadOptions("scrambleOptions", defaultScrambleOptions));
     applyParseOptionsValues(await loadOptions("parseOptions", defaultParseOptions));
@@ -721,8 +624,8 @@ export async function setupForm(onSubmit, onFormatChange) {
         { label: "Twist Up", targets: ["right_twist_up", "right_twist_up_double", "left_twist_up", "left_twist_up_double"]},
         { label: "Twist Down", targets: ["right_twist_down", "right_twist_down_double", "left_twist_down", "left_twist_down_double"]},
         { label: "", targets: []},
-        { label: "Right Hand", targets: ["right_index", "right_index_push", "right_index_front", "right_index_middle", "right_middle", "right_middle_push", "right_ring", "right_ring_middle", "right_ring_push", "right_pinky", "right_pinky_ring", "right_thumb", "right_twist_up", "right_twist_up_double", "right_twist_down", "right_twist_down_double"]},
-        { label: "Left Hand", targets: ["left_index", "left_index_push", "left_index_front", "left_index_middle", "left_middle", "left_middle_push", "left_ring", "left_ring_middle", "left_ring_push", "left_pinky", "left_pinky_ring", "left_thumb", "left_twist_up", "left_twist_up_double", "left_twist_down", "left_twist_down_double"]},
+        { label: "Right Hand", targets: [...RIGHT_FINGERTRICKS]},
+        { label: "Left Hand", targets: [...LEFT_FINGERTRICKS]},
         { label: "", targets: []},
         { label: "Rotations", targets: ["rotation", "rotation_double"]},
     ]);

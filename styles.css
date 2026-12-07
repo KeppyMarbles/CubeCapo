@@ -416,7 +416,7 @@ summary {
 .cost-tab-content {
   display: none;
   overflow-y: auto;
-  padding-right: 4px;
+  padding: 4px 4px 4px 3px;
   flex: 1;
 }
 
@@ -427,7 +427,7 @@ summary {
 }
 
 .cost-subtab-buttons {
-  margin-bottom: 10px;
+  margin-bottom: 6px;
 }
 
 .cost-form input[type="number"] {

@@ -197,10 +197,68 @@
                   <button type="button" class="subtab-btn" data-cost-tab="grip">Grip</button>
                   <button type="button" class="subtab-btn" data-cost-tab="fingertricks">Fingertrick</button>
                 </div>
-                <div class="cost-tab-content active" id="general" data-group="general"></div>
-                <div class="cost-tab-content" id="face" data-group="alpha"></div>
+                <div class="cost-tab-content active" id="general" data-group="general">
+                  <div class="cost-category-grid">
+                    <div class="cost-col">
+                      <label title="Cost of a full hand regrip (e.g. going from front thumb to back thumb)">Base Regrip
+                        <input type="number" step="0.5" name="general.regrip" data-path="costConfig.general.regrip" data-value-type="additive">
+                      </label>
+                      <label title="Multiplier on top of base regrip proportional to the distance moved (e.g. front thumb to up thumb is 1 step, but front thumb to back thumb is 2 steps)">Regrip Per Step
+                        <input type="number" step="0.5" name="general.regripPerStep" data-path="costConfig.general.regripPerStep" data-value-type="additive">
+                      </label>
+                      <label title="Cost penalty for doing the same fingertrick twice in a row">Fingertrick Repeat Penalty
+                        <input type="number" step="0.5" name="general.repeatPenalty" data-path="costConfig.general.repeatPenalty" data-value-type="additive">
+                      </label>
+                      <label title="If fingertrick cost should be applied for each effective slice">Apply Fingertrick Per-Slice
+                        <input type="checkbox" name="general.perSliceFingertrick" data-path="costConfig.general.perSliceFingertrick">
+                      </label>
+                      <label title="The hand to use if costs between hands are the same. Currently has minimal effect due to lack of slice moves. Change fingertrick costs to see more or less of a certain hand.">Tiebreak Hand
+                        <select name="general.handedness" data-path="costConfig.general.handedness">
+                          <option value="right">Right</option>
+                          <option value="left">Left</option>
+                        </select>
+                      </label>
+                    </div>
+                  </div>
+                </div>
+                <div class="cost-tab-content" id="face" data-group="alpha">
+                  <div class="cost-category-grid">
+                    <div class="cost-col">
+                      <label>F<input type="number" step="0.5" name="alpha.F" data-path="costConfig.alpha.F" data-value-type="additive"></label>
+                      <label>B<input type="number" step="0.5" name="alpha.B" data-path="costConfig.alpha.B" data-value-type="additive"></label>
+                      <label>R<input type="number" step="0.5" name="alpha.R" data-path="costConfig.alpha.R" data-value-type="additive"></label>
+                      <label>L<input type="number" step="0.5" name="alpha.L" data-path="costConfig.alpha.L" data-value-type="additive"></label>
+                      <label>U<input type="number" step="0.5" name="alpha.U" data-path="costConfig.alpha.U" data-value-type="additive"></label>
+                      <label>D<input type="number" step="0.5" name="alpha.D" data-path="costConfig.alpha.D" data-value-type="additive"></label>
+                    </div>
+                    <div class="cost-col">
+                      <label>f<input type="number" step="0.5" name="alpha.f" data-path="costConfig.alpha.f" data-value-type="additive"></label>
+                      <label>b<input type="number" step="0.5" name="alpha.b" data-path="costConfig.alpha.b" data-value-type="additive"></label>
+                      <label>r<input type="number" step="0.5" name="alpha.r" data-path="costConfig.alpha.r" data-value-type="additive"></label>
+                      <label>l<input type="number" step="0.5" name="alpha.l" data-path="costConfig.alpha.l" data-value-type="additive"></label>
+                      <label>u<input type="number" step="0.5" name="alpha.u" data-path="costConfig.alpha.u" data-value-type="additive"></label>
+                      <label>d<input type="number" step="0.5" name="alpha.d" data-path="costConfig.alpha.d" data-value-type="additive"></label>
+                    </div>
+                    <div class="cost-col">
+                      <label title="Cost to perform an X rotation">x<input type="number" step="0.5" name="alpha.x" data-path="costConfig.alpha.x" data-value-type="additive"></label>
+                      <label title="Cost to perform a Y rotation">y<input type="number" step="0.5" name="alpha.y" data-path="costConfig.alpha.y" data-value-type="additive"></label>
+                      <label title="Cost to perform a Z rotation">z<input type="number" step="0.5" name="alpha.z" data-path="costConfig.alpha.z" data-value-type="additive"></label>
+                    </div>
+                  </div>
+                </div>
                 <div class="cost-tab-content" id="grip" data-group="grip"></div>
-                <div class="cost-tab-content" id="fingertricks" data-group="fingertrick"></div>
+                <div class="cost-tab-content" id="fingertricks" data-group="fingertrick">
+                  <div class="cost-category-grid">
+                    <div class="cost-col">
+                      <label title="Cost to execute a single 90° full-cube rotation">Rotation
+                        <input type="number" step="0.5" name="fingertrick.rotation" data-path="costConfig.fingertrick.rotation" data-value-type="additive">
+                      </label>
+                      <label title="Cost to execute a double 180° full-cube rotation">Double Rotation
+                        <input type="number" step="0.5" name="fingertrick.rotation_double" data-path="costConfig.fingertrick.rotation_double" data-value-type="additive">
+                      </label>
+                    </div>
+                  </div>
+                </div>
               </div>
 
               <!-- Tab: Format & Color Scheme -->
@@ -317,18 +375,6 @@
     </tr>
   </template>
 
-  <template id="costGridTemplate">
-    <div class="cost-category-grid"></div>
-  </template>
-
-  <template id="costColumnTemplate">
-    <div class="cost-col"></div>
-  </template>
-
-  <template id="costInputTemplate">
-    <label><input></label>
-  </template>
-
   <template id="costPairsTemplate">
     <div class="cost-pairs">
       <div class="cost-pair-header">
@@ -350,15 +396,6 @@
       <input type="number" step="0.5" class="right-cost">
       <span class="cost-pair-label cost-pair-right-label"></span>
     </div>
-  </template>
-
-  <template id="costSelectTemplate">
-    <label>
-      <select>
-        <option value="right">Right</option>
-        <option value="left">Left</option>
-      </select>
-    </label>
   </template>
 
   <template id="adjustmentsTemplate">
