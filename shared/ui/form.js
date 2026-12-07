@@ -1,13 +1,15 @@
 import { ScrambleParser } from "../cube/parser.js";
-import { costToColor, formatFingertrick } from "./stats.js";
+import { costToColor } from "./stats.js";
 import { defaultCostConfiguration, defaultFormatOptions, defaultSearchOptions, defaultScrambleOptions, defaultParseOptions, defaultFingertricks, defaultColorScheme, strategyPresets } from "../defaults.js";
 import { Move } from "../cube/move.js";
-import { THUMB_POSITIONS, RIGHT_FINGERTRICKS, LEFT_FINGERTRICKS, mirrorRightFingertrick, mirrorLeftFingertrick } from "../cube/evaluator.js";
+import { FINGERTRICKS, RIGHT_FINGERTRICKS, LEFT_FINGERTRICKS, mirrorRightFingertrick, mirrorLeftFingertrick, formatFingertrick } from "../cube/fingertrick.js";
+import { THUMB_POSITIONS } from "../cube/evaluator.js";
 import { cloneTemplate, getElement, queryElement, queryElementOptional, queryElements } from "./dom.js";
 import { getStorageItem, setStorageItem, removeStorageItem, notifySettingsChanged } from "../storage.js";
 import { DEFAULT_PROFILE_NAME, CUSTOM_PROFILE_NAME, migrateConfig, persistActiveProfile, loadProfiles, saveProfiles, loadActiveProfileName, saveActiveProfileName, uniqueProfileName, parseImportedProfile, resolveProfile, createBranch, createStoredProfile, removeProfile, isOverridden } from "../profiles.js";
 /** @import { Profile, ProfileMap } from "../profiles.js" */
-/** @import { CostConfig, TransitionConfig, ThumbPosition, RightFingertrick, LeftFingertrick } from "../cube/evaluator.js" */
+/** @import { CostConfig, TransitionConfig, ThumbPosition } from "../cube/evaluator.js" */
+/** @import { RightFingertrickId, LeftFingertrickId, FingertrickInfo } from "../cube/fingertrick.js" */
 /** @import { RunOptions, SearchOptions, ScrambleOptions, FormatOptions } from "../cube/optimizer.js" */
 /** @import { ParseResult, ParseOptions, NotationMode } from "../cube/parser.js" */
 /** @import { MoveKey } from "../cube/move.js" */
@@ -614,35 +616,42 @@ export async function setupForm(onSubmit, onFormatChange) {
         });
     });
 
+    const fingertricksMatching = (/** @type {(ft: FingertrickInfo) => boolean} */ pred) =>
+        FINGERTRICKS.filter(pred).map(ft => ft.id);
+
     addGroupControls(form, "fingertrick", [
-        { label: "Pushes", targets: ["right_index_push", "right_middle_push", "right_ring_push", "left_index_push", "left_middle_push", "left_ring_push"]},
-        { label: "Index Finger", targets: ["right_index", "right_index_push", "right_index_front", "right_index_middle", "left_index", "left_index_push", "left_index_front", "left_index_middle"]},
-        { label: "Middle Finger", targets: ["right_middle", "right_middle_push", "left_middle", "left_middle_push"]},
-        { label: "Ring Finger", targets: ["right_ring", "right_ring_middle", "right_ring_push", "left_ring", "left_ring_middle", "left_ring_push"]},
-        { label: "Pinky Finger", targets: ["right_pinky", "right_pinky_ring", "left_pinky", "left_pinky_ring"]},
-        { label: "Thumbs", targets: ["right_thumb", "left_thumb"]},
-        { label: "Twist Up", targets: ["right_twist_up", "right_twist_up_double", "left_twist_up", "left_twist_up_double"]},
-        { label: "Twist Down", targets: ["right_twist_down", "right_twist_down_double", "left_twist_down", "left_twist_down_double"]},
-        { label: "", targets: []},
-        { label: "Right Hand", targets: [...RIGHT_FINGERTRICKS]},
-        { label: "Left Hand", targets: [...LEFT_FINGERTRICKS]},
-        { label: "", targets: []},
-        { label: "Rotations", targets: ["rotation", "rotation_double"]},
+        { label: "Pushes",        targets: fingertricksMatching(ft => ft.kind === "push") },
+        { label: "Index Finger",  targets: fingertricksMatching(ft => ft.fingers[0] === "index") },
+        { label: "Middle Finger", targets: fingertricksMatching(ft => ft.fingers[0] === "middle") },
+        { label: "Ring Finger",   targets: fingertricksMatching(ft => ft.fingers[0] === "ring") },
+        { label: "Pinky Finger",  targets: fingertricksMatching(ft => ft.fingers[0] === "pinky") },
+        { label: "Thumbs",        targets: fingertricksMatching(ft => ft.fingers[0] === "thumb") },
+        { label: "Twist Up",      targets: fingertricksMatching(ft => ft.wristDelta > 0) },
+        { label: "Twist Down",    targets: fingertricksMatching(ft => ft.wristDelta < 0) },
+        { label: "", targets: [] },
+        { label: "Right Hand",    targets: [...RIGHT_FINGERTRICKS] },
+        { label: "Left Hand",     targets: [...LEFT_FINGERTRICKS] },
+        { label: "", targets: [] },
+        { label: "Rotations",     targets: fingertricksMatching(ft => ft.kind === "rotation") },
     ]);
 
+    const gripsMatching = (/** @type {(l: ThumbPosition, r: ThumbPosition) => boolean} */ pred) =>
+        THUMB_POSITIONS.flatMap(l => THUMB_POSITIONS.filter(r => pred(l, r)).map(r => `${l} ${r}`));
+    const isBackThumb = (/** @type {ThumbPosition} */ p) => p === "Bu" || p === "Bd";
+
     addGroupControls(form, "grip", [
-        { label: "Left Thumb Front", targets: ["F F", "F U", "F D", "F Bu", "F Bd"]},
-        { label: "Left Thumb Up", targets: ["U F", "U U", "U D", "U Bu", "U Bd"]},
-        { label: "Left Thumb Down", targets: ["D F", "D U", "D D", "D Bu", "D Bd"]},
-        { label: "Left Thumb Back", targets: ["Bu F", "Bu U", "Bu D", "Bu Bu", "Bu Bd", "Bd F", "Bd U", "Bd D", "Bd Bu", "Bd Bd"]},
-        { label: "", targets: []},
-        { label: "Right Thumb Front", targets: ["F F", "U F", "D F", "Bu F", "Bd F"]},
-        { label: "Right Thumb Up", targets: ["F U", "U U", "D U", "Bu U", "Bd U"]},
-        { label: "Right Thumb Down", targets: ["F D", "U D", "D D", "Bu D", "Bd D"]},
-        { label: "Right Thumb Back", targets: ["F Bu", "U Bu", "D Bu", "Bu Bu", "Bd Bu", "F Bd", "U Bd", "D Bd", "Bu Bd", "Bd Bd"]},
-        { label: "", targets: []},
-        { label: "Both Up or Down", targets: ["U U", "D D"]},
-        { label: "Both Back", targets: ["Bd Bd", "Bu Bu", "Bd Bu", "Bu Bd"]},
+        { label: "Left Thumb Front",  targets: gripsMatching(l => l === "F") },
+        { label: "Left Thumb Up",     targets: gripsMatching(l => l === "U") },
+        { label: "Left Thumb Down",   targets: gripsMatching(l => l === "D") },
+        { label: "Left Thumb Back",   targets: gripsMatching(l => isBackThumb(l)) },
+        { label: "", targets: [] },
+        { label: "Right Thumb Front", targets: gripsMatching((_, r) => r === "F") },
+        { label: "Right Thumb Up",    targets: gripsMatching((_, r) => r === "U") },
+        { label: "Right Thumb Down",  targets: gripsMatching((_, r) => r === "D") },
+        { label: "Right Thumb Back",  targets: gripsMatching((_, r) => isBackThumb(r)) },
+        { label: "", targets: [] },
+        { label: "Both Up or Down",   targets: gripsMatching((l, r) => (l === "U" && r === "U") || (l === "D" && r === "D")) },
+        { label: "Both Back",         targets: gripsMatching((l, r) => isBackThumb(l) && isBackThumb(r)) },
     ]);
 
     addGroupControls(form, "alpha", [
@@ -1318,7 +1327,7 @@ function renderTransitionsTab(container, currentTransitions, onTransitionChange,
 
             // Event Listeners
             rSelect.addEventListener("change", () => {
-                const newRFt = /** @type {RightFingertrick | null} */ (rSelect.value || null);
+                const newRFt = /** @type {RightFingertrickId | null} */ (rSelect.value || null);
                 if (!currentTransitions.right[activePosition]) {
                     currentTransitions.right[activePosition] = /** @type {any} */ ({});
                 }
@@ -1336,7 +1345,7 @@ function renderTransitionsTab(container, currentTransitions, onTransitionChange,
             });
 
             lSelect.addEventListener("change", () => {
-                const newLFt = /** @type {LeftFingertrick | null} */ (lSelect.value || null);
+                const newLFt = /** @type {LeftFingertrickId | null} */ (lSelect.value || null);
                 const leftSub = currentTransitions.left ? currentTransitions.left[activePosition] : undefined;
                 const isCurrentlyLinked = !leftSub || leftSub[lMove] === undefined;
 
@@ -1373,7 +1382,7 @@ function renderTransitionsTab(container, currentTransitions, onTransitionChange,
                         targetSub = {};
                         currentTransitions.left[activePosition] = targetSub;
                     }
-                    targetSub[lMove] = /** @type {LeftFingertrick | null} */ (lSelect.value || null);
+                    targetSub[lMove] = /** @type {LeftFingertrickId | null} */ (lSelect.value || null);
 
                     setLinkAppearance(linkBtn, lSelect, false);
                 } else {

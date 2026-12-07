@@ -5,7 +5,7 @@ import {
     getOrientationIndex, getWideRotation
 } from "./rotations.js";
 import { getOrientationColors, getRestoringRotation, detectCubeSize, normalizeScramble, getFinalOrientation } from "./util.js";
-import { getFingerMask } from "./evaluator.js";
+import { getFingerMask } from "./fingertrick.js";
 /** @import { ExecutionEvaluator, GripState, Transition, CostDetails } from "./evaluator.js" */
 /** @import { Orientation, StartingRotation, ColorSchemeConfig } from "./util.js" */
 /** @import { ParseResult, NotationMode } from "./parser.js" */

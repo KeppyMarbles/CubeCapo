@@ -28,6 +28,7 @@ scramblemanip-js/
 │   ├── storage.js           # Cross-environment storage helper (chrome.storage.local with localStorage fallback) and the SETTINGS_CHANGED tab notification
 │   ├── cube/
 │   │   ├── evaluator.js     # ExecutionEvaluator class: 5-state thumb/wrist model, pre-computed transitionCache, transition cost evaluation, candidate regrip search
+│   │   ├── fingertrick.js   # Fingertrick descriptors (hand, fingers, kind, wristDelta, 10-bit conflict mask) and pure helpers (lookup, mirroring, formatting)
 │   │   ├── move.js          # Move class: copy/clone/invert methods, transposition matrix, rotation helpers, ALPHAS index lists
 │   │   ├── optimizer.js     # ScrambleOptimizer class: integer-based branch-and-bound search, partition sequencing, orientation search, candidate management
 │   │   ├── rotations.js     # Lookup tables for the search: cube orientations, face permutations from rotations, wide move rotations, all indexed by integer
@@ -36,7 +37,7 @@ scramblemanip-js/
 │   ├── ui/
 │   │   ├── dom.js           # Type-safe DOM element getters & query helpers (getElement, getOptionalElement, queryElement, queryElementOptional, queryElements, cloneTemplate)
 │   │   ├── form.js          # Form handler: input parsing, cost config tab setup, profile list, highlights settings the active profile overrides, autosave to the active profile
-│   │   └── stats.js         # Optimization stats: CSS bar chart, breakdown table renderer, orientation matrix, cost color mapping, fingertrick name formatting
+│   │   └── stats.js         # Optimization stats: CSS bar chart, breakdown table renderer, orientation matrix, cost color mapping
 └── extension/
     ├── background.js        # Service worker: handles async OPTIMIZE_SCRAMBLE & OPEN_OPTIONS_PAGE messages
     ├── contentLauncher.js   # Content script entry point: dynamically imports content.js as an ES module

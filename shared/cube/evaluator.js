@@ -1,28 +1,16 @@
 import { Move } from "./move.js";
 import { ROTATION_KEYS } from "./rotations.js";
+import { getFingertrick, getFingerMask, mirrorRightFingertrick } from "./fingertrick.js";
 /** @import { FaceStr, WideFaceStr, AxisStr, MoveKey, RotationStr } from "./move.js" */
+/** @import { FingertrickId, RightFingertrickId, LeftFingertrickId } from "./fingertrick.js" */
 
 /** @type {readonly ("Bd" | "D" | "F" | "U" | "Bu")[]} Standard 5 thumb positions in physical axis order (Bd <-> D <-> F <-> U <-> Bu) */
 export const THUMB_POSITIONS = Object.freeze(/** @type {const} */ (["Bd", "D", "F", "U", "Bu"]));
 
 /** @typedef {typeof THUMB_POSITIONS[number]} ThumbPosition */
-
-const FINGER_ACTIONS = Object.freeze(/** @type {const} */ ([
-    "index", "index_push", "index_front", "index_middle",
-    "ring", "ring_middle", "ring_push",
-    "pinky", "pinky_ring",
-    "middle", "middle_push",
-    "thumb",
-    "twist_up", "twist_up_double", "twist_down", "twist_down_double",
-]));
-
-/** @typedef {typeof FINGER_ACTIONS[number]} FingerAction */
-/** @typedef {`right_${FingerAction}`} RightFingertrick */
-/** @typedef {`left_${FingerAction}`} LeftFingertrick */
-/** @typedef {RightFingertrick | LeftFingertrick | "rotation" | "rotation_double"} Fingertrick */
 /** @typedef {`${ThumbPosition} ${ThumbPosition}`} GripState */
 
-/** @typedef {Partial<Record<Fingertrick, number>>} FingertrickCosts */
+/** @typedef {Partial<Record<FingertrickId, number>>} FingertrickCosts */
 /** @typedef {Partial<Record<GripState, number>>} GripCosts */
 /** @typedef {Partial<Record<WideFaceStr | FaceStr | AxisStr, number>>} AlphaCosts */
 
@@ -46,7 +34,7 @@ const FINGER_ACTIONS = Object.freeze(/** @type {const} */ ([
 /**
  * @typedef {Object} Transition
  * @property {GripState} next The resulting grip after the fingertrick
- * @property {Fingertrick | ""} type The fingertrick used
+ * @property {FingertrickId | ""} type The fingertrick used
  * @property {GripState} [regripFrom] Starting grip before a regrip
  * @property {GripState} [regripPrompt] Target grip for pre-move regrip prompt
  * @property {number} [regripCost] Pre-calculated cost of the regrip
@@ -61,8 +49,8 @@ const FINGER_ACTIONS = Object.freeze(/** @type {const} */ ([
  * @property {number} cost Step cost contributed by this move
  */
 
-/** @typedef {Record<MoveKey, RightFingertrick | null>} RightHandFingertricks */
-/** @typedef {Partial<Record<MoveKey, LeftFingertrick | null>>} LeftHandFingertricks */
+/** @typedef {Record<MoveKey, RightFingertrickId | null>} RightHandFingertricks */
+/** @typedef {Partial<Record<MoveKey, LeftFingertrickId | null>>} LeftHandFingertricks */
 /** @typedef {Record<ThumbPosition, RightHandFingertricks>} RightHandConfig */
 /** @typedef {Partial<Record<ThumbPosition, LeftHandFingertricks>>} LeftHandConfig */
 
@@ -83,71 +71,6 @@ const FINGER_ACTIONS = Object.freeze(/** @type {const} */ ([
  * @property {number} [alpha] Cost contribution from face/alpha turn preference
  * @property {number} [repeat] Penalty for reusing a finger on the same hand consecutively
  */
-
-/** @type {readonly RightFingertrick[]} List of all 16 right-hand fingertricks */
-export const RIGHT_FINGERTRICKS = Object.freeze(FINGER_ACTIONS.map(a => /** @type {RightFingertrick} */ (`right_${a}`)));
-
-/** @type {readonly LeftFingertrick[]} List of all 16 left-hand fingertricks */
-export const LEFT_FINGERTRICKS = Object.freeze(FINGER_ACTIONS.map(a => /** @type {LeftFingertrick} */ (`left_${a}`)));
-
-/** @type {ReadonlyMap<RightFingertrick, LeftFingertrick>} */
-const RIGHT_TO_LEFT = new Map(FINGER_ACTIONS.map((a, i) => [RIGHT_FINGERTRICKS[i], LEFT_FINGERTRICKS[i]]));
-
-/** @type {ReadonlyMap<LeftFingertrick, RightFingertrick>} */
-const LEFT_TO_RIGHT = new Map(FINGER_ACTIONS.map((a, i) => [LEFT_FINGERTRICKS[i], RIGHT_FINGERTRICKS[i]]));
-
-/** @type {Readonly<Record<string, number>>} Bit positions per finger within a hand */
-const FINGER_BITS = Object.freeze({ thumb: 1, index: 2, middle: 4, ring: 8, pinky: 16 });
-
-/** @type {ReadonlyMap<string, number>} 10-bit mask of fingers used by each fingertrick (0 for wrist twists / rotations) */
-const FINGER_MASKS = new Map([...RIGHT_FINGERTRICKS, ...LEFT_FINGERTRICKS].map(ft => {
-    const [hand, ...parts] = ft.split("_");
-    const shift = hand === "left" ? 5 : 0;
-    let mask = 0;
-    for (const part of parts) {
-        if (part in FINGER_BITS) mask |= FINGER_BITS[part] << shift;
-    }
-    return [ft, mask];
-}));
-
-/**
- * Returns the 10-bit finger bitmask for a fingertrick (0 for wrist twists, rotations, or empty).
- * @param {Fingertrick | ""} ft
- * @returns {number}
- */
-export function getFingerMask(ft) {
-    return FINGER_MASKS.get(ft) ?? 0;
-}
-
-/**
- * Mirrors a right-hand fingertrick to the left hand across the M-slice.
- * @param {RightFingertrick} ft
- * @returns {LeftFingertrick}
- */
-export function mirrorRightFingertrick(ft) {
-    const mirrored = RIGHT_TO_LEFT.get(ft);
-    if (!mirrored) throw new Error(`Unknown right fingertrick: ${ft}`);
-    return mirrored;
-}
-
-/**
- * Mirrors a left-hand fingertrick to the right hand across the M-slice.
- * @param {LeftFingertrick} ft
- * @returns {RightFingertrick}
- */
-export function mirrorLeftFingertrick(ft) {
-    const mirrored = LEFT_TO_RIGHT.get(ft);
-    if (!mirrored) throw new Error(`Unknown left fingertrick: ${ft}`);
-    return mirrored;
-}
-
-/** @type {Readonly<Record<string, number>>} Index deltas along THUMB_POSITIONS for wrist twists */
-const WRIST_DELTAS = Object.freeze({
-    twist_up: 1,
-    twist_down: -1,
-    twist_up_double: 2,
-    twist_down_double: -2,
-});
 
 /** @type {Readonly<Record<string, number>>} Index deltas along THUMB_POSITIONS for x rotations */
 const X_ROTATION_DELTAS = Object.freeze({ "x": 1, "x'": -1, "x2": 2, "x2'": -2 });
@@ -244,7 +167,7 @@ function resolveY90(l, r) {
 function computeRotationTransition(grip, rotKey) {
     const [l, r] = splitGrip(grip);
     const isQuarter = !rotKey.includes("2");
-    /** @type {Fingertrick} */
+    /** @type {FingertrickId} */
     const type = isQuarter ? "rotation" : "rotation_double";
 
     if (rotKey[0] === "x") {
@@ -266,19 +189,16 @@ function computeRotationTransition(grip, rotKey) {
 /**
  * Calculates the resulting grip state after performing a fingertrick action.
  * @param {GripState} grip
- * @param {Fingertrick} ft
+ * @param {FingertrickId} ftId
  * @returns {GripState | null}
  */
-function applyFingertrick(grip, ft) {
-    const isRight = ft.startsWith("right_");
-    const isLeft = !isRight && ft.startsWith("left_");
-    if (!isRight && !isLeft) return grip;
-
-    const delta = WRIST_DELTAS[ft.slice(isRight ? 6 : 5)];
-    if (delta === undefined) return grip;
+function applyFingertrick(grip, ftId) {
+    const ft = getFingertrick(ftId);
+    if (!ft || !ft.hand || ft.wristDelta === 0) return grip;
 
     const [l, r] = splitGrip(grip);
-    const next = shiftThumb(isRight ? r : l, delta);
+    const isRight = ft.hand === "right";
+    const next = shiftThumb(isRight ? r : l, ft.wristDelta);
     if (!next) return null;
     return isRight ? `${l} ${next}` : `${next} ${r}`;
 }
@@ -336,7 +256,7 @@ export class ExecutionEvaluator {
             const lCustomMoves = leftConfig?.[l];
 
             // Resolve left-hand moves: use explicit leftConfig override if present, else mirror from rightConfig
-            /** @type {Partial<Record<MoveKey, Fingertrick | null>>} */
+            /** @type {Partial<Record<MoveKey, FingertrickId | null>>} */
             const lMoves = {};
             if (lMovesRaw) {
                 for (const moveKey in lMovesRaw) {
@@ -420,7 +340,7 @@ export class ExecutionEvaluator {
         }
 
         const gripCost = this.config.grip[transition.next] ?? 0;
-        const ftType = /** @type {Fingertrick} */ (transition.type);
+        const ftType = /** @type {FingertrickId} */ (transition.type);
         const ftCost = (ftType && this.config.fingertrick[ftType]) ?? 0;
         const totalFtCost = this.config.general.perSliceFingertrick ? move.getPhysicalSlices(cubeSize) * ftCost : ftCost;
         const alphaKey = /** @type {FaceStr} */ (move.isInvertedSlice ? move.alpha.toLowerCase() : move.alpha);

@@ -42,6 +42,7 @@
         "shared/ui/dom.js",
         "shared/ui/stats.js",
         "shared/defaults.js",
+        "shared/cube/fingertrick.js",
         "shared/cube/move.js",
         "shared/cube/util.js",
         "shared/storage.js",

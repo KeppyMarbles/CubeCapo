@@ -1,4 +1,5 @@
 import { cloneTemplate, getElement, queryElement, queryElementOptional } from "./dom.js";
+import { formatFingertrick } from "../cube/fingertrick.js";
 /** @import { ScrambleBreakdownEntry, OrientationResultInfo, FormatOptions, ScrambleOptimizer } from "../cube/optimizer.js" */
 /** @import { ParseResult } from "../cube/parser.js" */
 
@@ -237,21 +238,6 @@ export function renderBreakdownTable(tbody, breakdownEntries, costToStyleFn) {
     totalRow.appendChild(tdTotalLabel);
     totalRow.appendChild(tdTotalCost);
     tbody.appendChild(totalRow);
-}
-
-const HANDS = ["right", "left"];
-
-/**
- * Display text for a fingertrick name, in sentence case (e.g. "right_twist_up" -> "Right twist up")
- * @param {string} fingertrick
- * @param {boolean} [includeHand] Whether to keep the hand ("right"/"left") prefix
- * @returns {string}
- */
-export function formatFingertrick(fingertrick, includeHand = true) {
-    const words = fingertrick.split("_");
-    if (!includeHand && HANDS.includes(words[0])) words.shift();
-    const text = words.join(" ");
-    return text.charAt(0).toUpperCase() + text.slice(1);
 }
 
 /**
