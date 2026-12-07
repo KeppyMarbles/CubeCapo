@@ -133,10 +133,6 @@ input:checked + .slider:before {
   color: #ef4444;
 }
 
-.status-val.auto {
-  color: var(--primary);
-}
-
 .btn {
   display: flex;
   justify-content: center;

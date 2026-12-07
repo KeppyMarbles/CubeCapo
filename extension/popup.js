@@ -1,7 +1,6 @@
 import { getElement } from "../shared/ui/dom.js";
+import { getStorageItem, setStorageItem } from "../shared/storage.js";
 import { DEFAULT_PROFILE_NAME, resolveProfile, loadProfiles, loadActiveProfileName, saveActiveProfileName, persistActiveProfile } from "../shared/profiles.js";
-
-const extAPI = /** @type {any} */ (globalThis).browser || globalThis.chrome;
 
 document.addEventListener("DOMContentLoaded", async () => {
     const enableToggle = getElement("enableToggle", HTMLInputElement);
@@ -10,42 +9,33 @@ document.addEventListener("DOMContentLoaded", async () => {
     const pickerBtn = getElement("pickerBtn", HTMLButtonElement);
     const clearSelectorBtn = getElement("clearSelectorBtn", HTMLButtonElement);
     const optionsBtn = getElement("optionsBtn", HTMLButtonElement);
+    const versionFooter = getElement("versionFooter", HTMLElement);
 
-    // Get the active tab details
-    const [tab] = await extAPI.tabs.query({ active: true, currentWindow: true });
+    versionFooter.textContent = `Cube Capo v${chrome.runtime.getManifest().version}`;
+
+    /** @param {boolean} isSet */
+    const setSelectorState = (isSet) => {
+        selectorStateEl.textContent = isSet ? "Set" : "Not Set";
+        selectorStateEl.className = isSet ? "status-val set" : "status-val not-set";
+        clearSelectorBtn.classList.toggle("hidden", !isSet);
+    };
+
+    // Active tab host and saved selector state
+    const [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
     if (tab && tab.url) {
         try {
-            const url = new URL(tab.url);
-            const hostname = url.hostname;
+            const hostname = new URL(tab.url).hostname;
+            const selectorKey = `selector_${hostname}`;
             hostNameEl.textContent = hostname;
 
-            // Load saved selector state
-            const store = await extAPI.storage.local.get([`selector_${hostname}`]);
-            const savedSelector = store[`selector_${hostname}`];
-            if (savedSelector) {
-                selectorStateEl.textContent = "Set";
-                selectorStateEl.className = "status-val set";
-                clearSelectorBtn.classList.remove("hidden");
-            } else {
-                selectorStateEl.textContent = "Not Set";
-                selectorStateEl.className = "status-val not-set";
-                clearSelectorBtn.classList.add("hidden");
-            }
+            const store = await chrome.storage.local.get([selectorKey]);
+            setSelectorState(Boolean(store[selectorKey]));
 
             clearSelectorBtn.addEventListener("click", async () => {
-                await extAPI.storage.local.remove([`selector_${hostname}`]);
-                selectorStateEl.textContent = "Not Set";
-                selectorStateEl.className = "status-val not-set";
-                clearSelectorBtn.classList.add("hidden");
-                
-                // Notify content script
-                if (tab.id) {
-                    extAPI.tabs.sendMessage(tab.id, { action: "SETTINGS_CHANGED" }, () => {
-                        if (extAPI.runtime.lastError) console.log(extAPI.runtime.lastError.message);
-                    });
-                }
+                await chrome.storage.local.remove([selectorKey]);
+                setSelectorState(false);
             });
-        } catch (e) {
+        } catch {
             hostNameEl.textContent = "Unsupported page";
             pickerBtn.disabled = true;
         }
@@ -54,41 +44,32 @@ document.addEventListener("DOMContentLoaded", async () => {
         pickerBtn.disabled = true;
     }
 
-    // Toggle enabled state
-    const store = await extAPI.storage.local.get(["enabled"]);
-    enableToggle.checked = store.enabled !== false;
+    // Global enabled toggle
+    const { enabled } = await chrome.storage.local.get(["enabled"]);
+    enableToggle.checked = enabled !== false;
 
     enableToggle.addEventListener("change", async () => {
-        const enabled = enableToggle.checked;
-        await extAPI.storage.local.set({ enabled });
-        
-        // Notify tab to update
-        if (tab?.id) {
-            extAPI.tabs.sendMessage(tab.id, { action: "STATE_CHANGED" }, () => {
-                if (extAPI.runtime.lastError) console.log(extAPI.runtime.lastError.message);
-            });
-        }
+        await chrome.storage.local.set({ enabled: enableToggle.checked });
     });
 
-    // Start picker
+    // Launch element picker on active tab
     pickerBtn.addEventListener("click", () => {
-        if (tab?.id) {
-            extAPI.tabs.sendMessage(tab.id, { action: "START_PICKER" }, (/** @type {any} */ response) => {
-                if (extAPI.runtime.lastError) {
-                    alert("Could not start picker. Try refreshing the page.");
-                } else {
-                    window.close(); // Close popup when picking starts
-                }
-            });
-        }
+        if (!tab?.id) return;
+        chrome.tabs.sendMessage(tab.id, { action: "START_PICKER" }, () => {
+            if (chrome.runtime.lastError) {
+                alert("Could not start picker. Try refreshing the page.");
+            } else {
+                window.close();
+            }
+        });
     });
 
     // Open options page
     optionsBtn.addEventListener("click", () => {
-        extAPI.runtime.openOptionsPage();
+        chrome.runtime.openOptionsPage();
     });
 
-    // Switch the active settings profile
+    // Active settings profile selector
     const profileSelect = getElement("profileSelect", HTMLSelectElement);
     const profiles = await loadProfiles();
     for (const name of [DEFAULT_PROFILE_NAME, ...Object.keys(profiles)]) {
@@ -103,66 +84,32 @@ document.addEventListener("DOMContentLoaded", async () => {
         const name = profileSelect.value;
         await persistActiveProfile(resolveProfile(name, profiles));
         await saveActiveProfileName(name);
-
-        // Notify the options page / content scripts of the settings change
-        const tabs = await extAPI.tabs.query({});
-        for (const openTab of tabs) {
-            if (!openTab.id) continue;
-            extAPI.tabs.sendMessage(openTab.id, { action: "SETTINGS_CHANGED" }, () => {
-                if (extAPI.runtime.lastError) { /* ignore */ }
-            });
-        }
     });
 
-    // Bind quick computation & format options
-    await setupOptionsBinding("scrambleOptions", {
-        cubeSize: { id: "cubeSizeSelect", type: "number" }
-    }, tab);
-
-    await setupOptionsBinding("parseOptions", {
-        notation: { id: "notationModeSelect", type: "string" }
-    }, tab);
+    // Quick scramble & notation overrides
+    await bindSelectOption("scrambleOptions", "cubeSize", "cubeSizeSelect", (val) => val ? Number(val) : null);
+    await bindSelectOption("parseOptions", "notation", "notationModeSelect", (val) => val || null);
 });
 
 /**
- * Bind DOM inputs to chrome.storage.local options and broadcast changes
- * @param {string} storageKey - Target storage key (e.g. 'scrambleOptions', 'parseOptions')
- * @param {Record<string, { id: string, type?: string }>} bindings - Map of option property to DOM element ID
- * @param {any} [activeTab] - Active tab to notify on settings change
+ * Binds a <select> element to a single property inside a stored options object.
+ * @param {string} storageKey
+ * @param {string} optKey
+ * @param {string} selectId
+ * @param {(raw: string) => unknown} parseValue
  */
-async function setupOptionsBinding(storageKey, bindings, activeTab) {
-    const store = await extAPI.storage.local.get([storageKey]);
-    const currentOptions = store[storageKey] || {};
-
-    for (const [optKey, config] of Object.entries(bindings)) {
-        const el = getElement(config.id, HTMLElement);
-
-        const val = currentOptions[optKey];
-        if (el instanceof HTMLInputElement && el.type === "checkbox") {
-            el.checked = Boolean(val);
-        } else if (val !== undefined && val !== null && (el instanceof HTMLInputElement || el instanceof HTMLSelectElement)) {
-            el.value = String(val);
-        }
-
-        el.addEventListener("change", async () => {
-            const freshStore = await extAPI.storage.local.get([storageKey]);
-            const updatedOpts = { ...(freshStore[storageKey] || {}) };
-
-            if (el instanceof HTMLInputElement && el.type === "checkbox") {
-                updatedOpts[optKey] = el.checked;
-            } else if ((el instanceof HTMLInputElement || el instanceof HTMLSelectElement) && config.type === "number") {
-                updatedOpts[optKey] = el.value ? Number(el.value) : null;
-            } else if (el instanceof HTMLInputElement || el instanceof HTMLSelectElement) {
-                updatedOpts[optKey] = el.value ? el.value : null;
-            }
-
-            await extAPI.storage.local.set({ [storageKey]: updatedOpts });
-
-            if (activeTab?.id) {
-                extAPI.tabs.sendMessage(activeTab.id, { action: "SETTINGS_CHANGED" }, () => {
-                    if (extAPI.runtime.lastError) { /* ignore */ }
-                });
-            }
-        });
+async function bindSelectOption(storageKey, optKey, selectId, parseValue) {
+    const select = getElement(selectId, HTMLSelectElement);
+    /** @type {Record<string, unknown>} */
+    const currentOptions = await getStorageItem(storageKey, {});
+    const currentValue = currentOptions[optKey];
+    if (currentValue !== undefined && currentValue !== null) {
+        select.value = String(currentValue);
     }
+
+    select.addEventListener("change", async () => {
+        /** @type {Record<string, unknown>} */
+        const freshOptions = await getStorageItem(storageKey, {});
+        await setStorageItem(storageKey, { ...freshOptions, [optKey]: parseValue(select.value) });
+    });
 }

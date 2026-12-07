@@ -5,7 +5,7 @@ import { Move } from "../cube/move.js";
 import { FINGERTRICKS, RIGHT_FINGERTRICKS, LEFT_FINGERTRICKS, mirrorRightFingertrick, mirrorLeftFingertrick, formatFingertrick } from "../cube/fingertrick.js";
 import { THUMB_POSITIONS } from "../cube/evaluator.js";
 import { cloneTemplate, getElement, queryElement, queryElementOptional, queryElements } from "./dom.js";
-import { getStorageItem, setStorageItem, removeStorageItem, notifySettingsChanged } from "../storage.js";
+import { getStorageItem, setStorageItem, removeStorageItem } from "../storage.js";
 import { DEFAULT_PROFILE_NAME, CUSTOM_PROFILE_NAME, migrateConfig, persistActiveProfile, loadProfiles, saveProfiles, loadActiveProfileName, saveActiveProfileName, uniqueProfileName, parseImportedProfile, resolveProfile, createBranch, createStoredProfile, removeProfile, isOverridden } from "../profiles.js";
 /** @import { Profile, ProfileMap } from "../profiles.js" */
 /** @import { CostConfig, TransitionConfig, ThumbPosition } from "../cube/evaluator.js" */
@@ -82,12 +82,6 @@ export async function setupForm(onSubmit, onFormatChange) {
                 consumePendingScramble();
             }
         });
-
-        chrome.runtime?.onMessage?.addListener((msg) => {
-            if (msg.action === "LOAD_PENDING_SCRAMBLE") {
-                consumePendingScramble();
-            }
-        });
     }
 
     const form = getElement("costForm", HTMLFormElement);
@@ -116,7 +110,6 @@ export async function setupForm(onSubmit, onFormatChange) {
         const opts = collectSearchOptionsValues();
         if (hasNaN(opts)) return;
         await saveOptions("searchOptions", opts);
-        notifySettingsChanged();
     };
     const scheduleSearchOptionsSave = () => {
         clearTimeout(searchSaveTimer);
@@ -184,7 +177,6 @@ export async function setupForm(onSubmit, onFormatChange) {
         clearTimeout(formatSaveTimer);
         formatSaveTimer = undefined;
         await saveOptions("formatOptions", collectFormatOptionsValues());
-        notifySettingsChanged();
     };
     const scheduleFormatOptionsSave = () => {
         clearTimeout(formatSaveTimer);
@@ -245,13 +237,11 @@ export async function setupForm(onSubmit, onFormatChange) {
     getElement("cubeSize", HTMLSelectElement).addEventListener("change", async (e) => {
         if (!(e.target instanceof HTMLSelectElement)) return;
         await saveOptions("scrambleOptions", collectScrambleOptionsValues());
-        notifySettingsChanged();
     });
 
     getElement("notationMode", HTMLSelectElement).addEventListener("change", async (e) => {
         if (!(e.target instanceof HTMLSelectElement)) return;
         await saveOptions("parseOptions", collectParseOptionsValues());
-        notifySettingsChanged();
     });
 
     // Controls that edit the active profile; these are disabled for the read-only Default profile
@@ -326,7 +316,6 @@ export async function setupForm(onSubmit, onFormatChange) {
     /** @param {Profile} profile */
     const persistActiveSettings = async (profile) => {
         await persistActiveProfile(profile);
-        notifySettingsChanged();
     };
 
     /**

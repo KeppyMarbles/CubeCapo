@@ -12,9 +12,6 @@
     "storage",
     "activeTab"
   ],
-  "host_permissions": [
-    "<all_urls>"
-  ],
   "action": {
     "default_popup": "extension/popup.html",
     "default_title": "Cube Capo"
@@ -39,14 +36,10 @@
     {
       "resources": [
         "extension/content.js",
+        "extension/picker.js",
         "shared/ui/dom.js",
         "shared/ui/stats.js",
-        "shared/defaults.js",
-        "shared/cube/fingertrick.js",
-        "shared/cube/move.js",
-        "shared/cube/util.js",
-        "shared/storage.js",
-        "extension/content.css"
+        "shared/cube/fingertrick.js"
       ],
       "matches": ["<all_urls>"]
     }

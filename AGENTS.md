@@ -25,7 +25,7 @@ scramblemanip-js/
 ├── shared/
 │   ├── defaults.js          # Default configurations: `defaultColorScheme`, `defaultFormatOptions`, `defaultSearchOptions`, `defaultScrambleOptions`, `defaultRunOptions`, `defaultCostConfiguration`, `defaultFingertricks`, `strategyPresets`
 │   ├── profiles.js          # Profile type, built-in Default profile, saved profiles stored as a base name plus overrides (changes from the base), resolving/diffing them, storage helpers for saved profiles / active profile name, and imported profile parsing
-│   ├── storage.js           # Cross-environment storage helper (chrome.storage.local with localStorage fallback) and the SETTINGS_CHANGED tab notification
+│   ├── storage.js           # Cross-environment storage helper (chrome.storage.local with localStorage fallback)
 │   ├── cube/
 │   │   ├── evaluator.js     # ExecutionEvaluator class: 5-state thumb/wrist model, pre-computed transitionCache, transition cost evaluation, candidate regrip search
 │   │   ├── fingertrick.js   # Fingertrick descriptors (hand, fingers, kind, wristDelta, 10-bit conflict mask) and pure helpers (lookup, mirroring, formatting)
@@ -42,7 +42,8 @@ scramblemanip-js/
 └── extension/
     ├── background.js        # Service worker: handles async OPTIMIZE_SCRAMBLE & OPEN_OPTIONS_PAGE messages
     ├── contentLauncher.js   # Content script entry point: dynamically imports content.js as an ES module
-    ├── content.js           # Content script: DOM observer for web timers (e.g. csTimer), visual overlay, element picker
+    ├── content.js           # Content script: DOM observer for web timers (e.g. csTimer), visual overlay, details popup
+    ├── picker.js            # Interactive element picker overlay and unique CSS selector generator
     ├── content.css          # Injected content script styles for badge, overlay, and details popup table
     ├── popup.html           # Extension popup HTML layout
     ├── popup.js             # Extension popup logic (picker trigger, toggle extension state, options shortcut)

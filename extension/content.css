@@ -1,8 +1,7 @@
 /* Visual element text replacement overlay */
-.cubecapo-hidden-text {
-    opacity: 0 !important;
-    user-select: none !important;
-    pointer-events: none !important;
+.cubecapo-hidden-text,
+.cubecapo-hidden-child {
+    display: none !important;
 }
 
 .cubecapo-visual-overlay {
@@ -18,6 +17,45 @@
     pointer-events: auto !important;
 }
 
+/* Theme tokens for injected UI */
+.cubecapo-indicator-bar,
+.cubecapo-details-card {
+    --cc-badge-bg: #dbeafe;
+    --cc-badge-color: #1e40af;
+    --cc-badge-error-bg: #fee2e2;
+    --cc-badge-error-color: #991b1b;
+    --cc-badge-muted-bg: #f1f5f9;
+    --cc-badge-muted-color: #475569;
+    --cc-link-hover: #2563eb;
+    --cc-card-bg: #ffffff;
+    --cc-card-border: #cbd5e1;
+    --cc-card-text: #0f172a;
+    --cc-card-shadow: 0 4px 12px rgba(0, 0, 0, 0.15);
+    --cc-row-border: #e2e8f0;
+    --cc-header-text: #64748b;
+}
+
+body[style*="background-color: rgb(0, 0, 0)"] .cubecapo-indicator-bar,
+body[style*="background-color: black"] .cubecapo-indicator-bar,
+body.dark .cubecapo-indicator-bar,
+body[style*="background-color: rgb(0, 0, 0)"] .cubecapo-details-card,
+body[style*="background-color: black"] .cubecapo-details-card,
+body.dark .cubecapo-details-card {
+    --cc-badge-bg: #1e3a8a;
+    --cc-badge-color: #93c5fd;
+    --cc-badge-error-bg: #7f1d1d;
+    --cc-badge-error-color: #fecaca;
+    --cc-badge-muted-bg: #1e293b;
+    --cc-badge-muted-color: #cbd5e1;
+    --cc-link-hover: #60a5fa;
+    --cc-card-bg: #1e293b;
+    --cc-card-border: #475569;
+    --cc-card-text: #f8fafc;
+    --cc-card-shadow: 0 4px 12px rgba(0, 0, 0, 0.35);
+    --cc-row-border: #334155;
+    --cc-header-text: #94a3b8;
+}
+
 /* Inline Scramble Indicator styling */
 .cubecapo-indicator-bar {
     font-family: 'Inter', system-ui, -apple-system, sans-serif;
@@ -31,16 +69,9 @@
     pointer-events: auto;
 }
 
-.cubecapo-optimized-text-wrapper {
-    display: flex;
-    align-items: center;
-    gap: 6px;
-    flex-wrap: wrap;
-}
-
 .cubecapo-badge {
-    background: #dbeafe;
-    color: #1e40af;
+    background: var(--cc-badge-bg);
+    color: var(--cc-badge-color);
     font-weight: 700;
     font-size: 11px;
     padding: 2px 6px;
@@ -48,47 +79,13 @@
 }
 
 .cubecapo-badge.cubecapo-badge-error {
-    background: #fee2e2;
-    color: #991b1b;
+    background: var(--cc-badge-error-bg);
+    color: var(--cc-badge-error-color);
 }
 
 .cubecapo-badge.cubecapo-badge-muted {
-    background: #f1f5f9;
-    color: #475569;
-}
-
-body[style*="background-color: rgb(0, 0, 0)"] .cubecapo-badge.cubecapo-badge-muted,
-body[style*="background-color: black"] .cubecapo-badge.cubecapo-badge-muted,
-body.dark .cubecapo-badge.cubecapo-badge-muted {
-    background: #1e293b;
-    color: #cbd5e1;
-}
-
-body[style*="background-color: rgb(0, 0, 0)"] .cubecapo-badge.cubecapo-badge-error,
-body[style*="background-color: black"] .cubecapo-badge.cubecapo-badge-error,
-body.dark .cubecapo-badge.cubecapo-badge-error {
-    background: #7f1d1d;
-    color: #fecaca;
-}
-
-.cubecapo-optimized-scramble {
-    font-weight: 600;
-    font-size: 14px;
-    color: #0f172a;
-    font-family: inherit;
-}
-
-body[style*="background-color: rgb(0, 0, 0)"] .cubecapo-badge,
-body[style*="background-color: black"] .cubecapo-badge,
-body.dark .cubecapo-badge {
-    background: #1e3a8a;
-    color: #93c5fd;
-}
-
-body[style*="background-color: rgb(0, 0, 0)"] .cubecapo-optimized-scramble,
-body[style*="background-color: black"] .cubecapo-optimized-scramble,
-body.dark .cubecapo-optimized-scramble {
-    color: #f8fafc;
+    background: var(--cc-badge-muted-bg);
+    color: var(--cc-badge-muted-color);
 }
 
 .cubecapo-details-link {
@@ -103,24 +100,18 @@ body.dark .cubecapo-optimized-scramble {
 }
 
 .cubecapo-details-link:hover {
-    color: #2563eb;
-}
-
-body[style*="background-color: rgb(0, 0, 0)"] .cubecapo-details-link:hover,
-body[style*="background-color: black"] .cubecapo-details-link:hover,
-body.dark .cubecapo-details-link:hover {
-    color: #60a5fa;
+    color: var(--cc-link-hover);
 }
 
 /* Floating Details Popup Card */
 .cubecapo-details-card {
     font-family: 'Inter', system-ui, -apple-system, sans-serif;
-    background: #ffffff;
-    border: 1px solid #cbd5e1;
+    background: var(--cc-card-bg);
+    border: 1px solid var(--cc-card-border);
     border-radius: 6px;
     padding: 12px;
-    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.15);
-    color: #0f172a;
+    box-shadow: var(--cc-card-shadow);
+    color: var(--cc-card-text);
     width: 360px;
     max-height: calc(100vh - 80px);
     overflow-y: auto;
@@ -135,15 +126,6 @@ body.dark .cubecapo-details-link:hover {
     display: block;
 }
 
-body[style*="background-color: rgb(0, 0, 0)"] .cubecapo-details-card,
-body[style*="background-color: black"] .cubecapo-details-card,
-body.dark .cubecapo-details-card {
-    background: #1e293b;
-    border: 1px solid #475569;
-    color: #f8fafc;
-    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.35);
-}
-
 .cubecapo-table {
     width: 100%;
     border-collapse: collapse;
@@ -151,31 +133,19 @@ body.dark .cubecapo-details-card {
     text-align: left;
 }
 
-.cubecapo-table th, .cubecapo-table td {
+.cubecapo-table th,
+.cubecapo-table td {
     padding: 5px 6px;
-    border-bottom: 1px solid #e2e8f0;
-}
-
-body[style*="background-color: rgb(0, 0, 0)"] .cubecapo-table td,
-body[style*="background-color: black"] .cubecapo-table td,
-body.dark .cubecapo-table td {
-    border-bottom: 1px solid #334155;
+    border-bottom: 1px solid var(--cc-row-border);
 }
 
 .cubecapo-table th {
-    color: #64748b;
+    color: var(--cc-header-text);
     font-weight: 600;
     position: sticky;
     top: 0;
-    background: #ffffff;
+    background: var(--cc-card-bg);
     z-index: 1;
-}
-
-body[style*="background-color: rgb(0, 0, 0)"] .cubecapo-table th,
-body[style*="background-color: black"] .cubecapo-table th,
-body.dark .cubecapo-table th {
-    color: #94a3b8;
-    background: #1e293b;
 }
 
 /* Helper classes */
@@ -189,13 +159,7 @@ body.dark .cubecapo-table th {
 
 .cubecapo-total-row {
     font-weight: 600;
-    border-top: 2px solid #cbd5e1;
-}
-
-body[style*="background-color: rgb(0, 0, 0)"] .cubecapo-total-row,
-body[style*="background-color: black"] .cubecapo-total-row,
-body.dark .cubecapo-total-row {
-    border-top: 2px solid #475569;
+    border-top: 2px solid var(--cc-card-border);
 }
 
 /* Picker hover style */
@@ -227,6 +191,6 @@ body.dark .cubecapo-total-row {
     border-radius: 6px;
     font-weight: 500;
     font-size: 13px;
-    box-shadow: 0 4px 12px rgba(0,0,0,0.2);
+    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.2);
     pointer-events: auto;
 }
