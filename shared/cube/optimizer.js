@@ -498,15 +498,20 @@ export class ScrambleOptimizer {
         const newOrientation = ORIENTATION_AFTER[orientationIndex * ROTATION_COUNT + rotation];
         const newPermutation = PERMUTATION_AFTER[permutationIndex * ROTATION_COUNT + rotation];
         const moveVariant = this.baseVariants[index * 4];
+        const primeVariant = this.baseVariants[index * 4 + 2];
         const rotatedAlpha = PERMUTATION_FACE[newPermutation * FACE_COUNT + this.baseAlphas[index]];
 
         const rotationOptions = this.getStepOptions(rotationVariant, rotationAlpha, gripIndex);
         for (let i = 0; i < rotationOptions.length; i++) {
             const rotationOption = rotationOptions[i];
+            const nextCost = cost + rotationOption.cost;
             this.pathVariants[pathLength] = rotationVariant;
             this.pathAlphas[pathLength] = rotationAlpha;
             this.pathTransitions[pathLength] = rotationOption.transition;
-            this.branch(ctx, index, rotationOption.nextGrip, cost + rotationOption.cost, newOrientation, newPermutation, pathLength + 1, moveVariant, rotatedAlpha, -1, 0);
+            this.branch(ctx, index, rotationOption.nextGrip, nextCost, newOrientation, newPermutation, pathLength + 1, moveVariant, rotatedAlpha, -1, 0);
+            if (primeVariant >= 0) {
+                this.branch(ctx, index, rotationOption.nextGrip, nextCost, newOrientation, newPermutation, pathLength + 1, primeVariant, rotatedAlpha, -1, 0);
+            }
         }
     }
 
