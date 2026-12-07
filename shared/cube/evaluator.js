@@ -81,6 +81,7 @@ const FINGER_ACTIONS = Object.freeze(/** @type {const} */ ([
  * @property {number} [grip] Cost contribution from thumb grip placement
  * @property {number} [fingertrick] Cost contribution from move fingertrick execution
  * @property {number} [alpha] Cost contribution from face/alpha turn preference
+ * @property {number} [repeat] Penalty for reusing a finger on the same hand consecutively
  */
 
 /** @type {readonly RightFingertrick[]} List of all 16 right-hand fingertricks */
@@ -94,6 +95,29 @@ const RIGHT_TO_LEFT = new Map(FINGER_ACTIONS.map((a, i) => [RIGHT_FINGERTRICKS[i
 
 /** @type {ReadonlyMap<LeftFingertrick, RightFingertrick>} */
 const LEFT_TO_RIGHT = new Map(FINGER_ACTIONS.map((a, i) => [LEFT_FINGERTRICKS[i], RIGHT_FINGERTRICKS[i]]));
+
+/** @type {Readonly<Record<string, number>>} Bit positions per finger within a hand */
+const FINGER_BITS = Object.freeze({ thumb: 1, index: 2, middle: 4, ring: 8, pinky: 16 });
+
+/** @type {ReadonlyMap<string, number>} 10-bit mask of fingers used by each fingertrick (0 for wrist twists / rotations) */
+const FINGER_MASKS = new Map([...RIGHT_FINGERTRICKS, ...LEFT_FINGERTRICKS].map(ft => {
+    const [hand, ...parts] = ft.split("_");
+    const shift = hand === "left" ? 5 : 0;
+    let mask = 0;
+    for (const part of parts) {
+        if (part in FINGER_BITS) mask |= FINGER_BITS[part] << shift;
+    }
+    return [ft, mask];
+}));
+
+/**
+ * Returns the 10-bit finger bitmask for a fingertrick (0 for wrist twists, rotations, or empty).
+ * @param {Fingertrick | ""} ft
+ * @returns {number}
+ */
+export function getFingerMask(ft) {
+    return FINGER_MASKS.get(ft) ?? 0;
+}
 
 /**
  * Mirrors a right-hand fingertrick to the left hand across the M-slice.
@@ -381,9 +405,10 @@ export class ExecutionEvaluator {
      * @param {number | null} [cubeSize=null]
      * @param {GripState} [regripFromGrip] Optional starting grip if a regrip occurred before this move
      * @param {CostDetails} [outDetails] Optional object to populate with itemized cost components
+     * @param {number} [prevFingerMask=0] 10-bit finger mask of the immediately preceding move
      * @returns {number}
      */
-    computeCost(transition, move, cubeSize = null, regripFromGrip, outDetails) {
+    computeCost(transition, move, cubeSize = null, regripFromGrip, outDetails, prevFingerMask = 0) {
         if (!transition) return Infinity;
 
         let regripCost = (transition.regripFactor ?? 0) * (this.config.general.regrip ?? 0);
@@ -400,15 +425,19 @@ export class ExecutionEvaluator {
         const totalFtCost = this.config.general.perSliceFingertrick ? move.getPhysicalSlices(cubeSize) * ftCost : ftCost;
         const alphaKey = /** @type {FaceStr} */ (move.isInvertedSlice ? move.alpha.toLowerCase() : move.alpha);
         const alphaCost = this.config.alpha[alphaKey] ?? 0;
+        const repeatCost = !transition.regripPrompt && (prevFingerMask & getFingerMask(transition.type)) !== 0
+            ? (this.config.general.repeatPenalty ?? 0)
+            : 0;
 
         if (outDetails) {
             outDetails.regrip = regripCost;
             outDetails.grip = gripCost;
             outDetails.fingertrick = totalFtCost;
             outDetails.alpha = alphaCost;
+            outDetails.repeat = repeatCost;
         }
 
-        return regripCost + gripCost + totalFtCost + alphaCost;
+        return regripCost + gripCost + totalFtCost + alphaCost + repeatCost;
     }
 
     /**

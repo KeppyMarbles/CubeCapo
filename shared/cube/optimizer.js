@@ -5,6 +5,7 @@ import {
     getOrientationIndex, getWideRotation
 } from "./rotations.js";
 import { getOrientationColors, getRestoringRotation, detectCubeSize, normalizeScramble, getFinalOrientation } from "./util.js";
+import { getFingerMask } from "./evaluator.js";
 /** @import { ExecutionEvaluator, GripState, Transition, CostDetails } from "./evaluator.js" */
 /** @import { Orientation, StartingRotation, ColorSchemeConfig } from "./util.js" */
 /** @import { ParseResult, NotationMode } from "./parser.js" */
@@ -106,6 +107,7 @@ import { getOrientationColors, getRestoringRotation, detectCubeSize, normalizeSc
  * @property {Transition} transition
  * @property {number} nextGrip Index of the grip after the move
  * @property {number} cost
+ * @property {number} fingerMask 10-bit mask of fingers used by this step's fingertrick
  */
 
 /**
@@ -299,7 +301,12 @@ export class ScrambleOptimizer {
         const grip = this.evaluator.allGripKeys[gripIndex];
         const steps = this.evaluator.getStepOptions(grip, moved, this.options.cubeSize, Boolean(this.options.searchRegrips), this.options.maxRegripBranches ?? 2);
 
-        const options = steps.map(step => ({ transition: step.transition, nextGrip: this.evaluator.getGripIndex(step.nextGrip), cost: step.cost }));
+        const options = steps.map(step => ({
+            transition: step.transition,
+            nextGrip: this.evaluator.getGripIndex(step.nextGrip),
+            cost: step.cost,
+            fingerMask: getFingerMask(step.transition.type),
+        }));
         variant.options[slot] = options;
         return options;
     }
@@ -360,8 +367,9 @@ export class ScrambleOptimizer {
      * @param {number} orientationIndex Current orientation of the cube
      * @param {number} permutationIndex Net rotation applied so far to the moves from `index` onward
      * @param {number} pathLength Number of moves executed so far since the search began
+     * @param {number} prevFingerMask 10-bit finger mask of the immediately preceding move
      */
-    search(ctx, index, gripIndex, cost, orientationIndex, permutationIndex, pathLength) {
+    search(ctx, index, gripIndex, cost, orientationIndex, permutationIndex, pathLength, prevFingerMask) {
         const options = this.options;
         if (this.iterations >= options.maxIterations || this.isOverBound(ctx, cost)) return;
         if (index >= ctx.endIndex) {
@@ -380,7 +388,7 @@ export class ScrambleOptimizer {
         const variants = this.baseVariants;
 
         // Normal branch
-        this.branch(ctx, index, gripIndex, cost, orientationIndex, permutationIndex, pathLength, variants[index * 4], alpha, -1);
+        this.branch(ctx, index, gripIndex, cost, orientationIndex, permutationIndex, pathLength, variants[index * 4], alpha, -1, prevFingerMask);
 
         // Injected rotations (when the option for their axis is enabled)
         for (let i = 0; i < this.injectedRotations.length; i++) {
@@ -393,17 +401,17 @@ export class ScrambleOptimizer {
         // Wide variation (single-layer wide)
         const wideVariant = variants[index * 4 + 1];
         if (wideVariant >= 0) {
-            this.branchWide(ctx, index, gripIndex, cost, orientationIndex, permutationIndex, pathLength, wideVariant, alpha);
+            this.branchWide(ctx, index, gripIndex, cost, orientationIndex, permutationIndex, pathLength, wideVariant, alpha, prevFingerMask);
         }
 
         // Prime variation for double moves (toggle R2 <-> R2') and prime + wide combination
         const primeVariant = variants[index * 4 + 2];
         if (primeVariant >= 0) {
-            this.branch(ctx, index, gripIndex, cost, orientationIndex, permutationIndex, pathLength, primeVariant, alpha, -1);
+            this.branch(ctx, index, gripIndex, cost, orientationIndex, permutationIndex, pathLength, primeVariant, alpha, -1, prevFingerMask);
 
             const primeWideVariant = variants[index * 4 + 3];
             if (primeWideVariant >= 0) {
-                this.branchWide(ctx, index, gripIndex, cost, orientationIndex, permutationIndex, pathLength, primeWideVariant, alpha);
+                this.branchWide(ctx, index, gripIndex, cost, orientationIndex, permutationIndex, pathLength, primeWideVariant, alpha, prevFingerMask);
             }
         }
     }
@@ -432,12 +440,13 @@ export class ScrambleOptimizer {
      * @param {number} pathLength
      * @param {number} variantIndex The wide variant of the current move
      * @param {number} alpha Alpha of the current move before it is made wide
+     * @param {number} prevFingerMask 10-bit finger mask of the immediately preceding move
      */
-    branchWide(ctx, index, gripIndex, cost, orientationIndex, permutationIndex, pathLength, variantIndex, alpha) {
+    branchWide(ctx, index, gripIndex, cost, orientationIndex, permutationIndex, pathLength, variantIndex, alpha, prevFingerMask) {
         const wideAlpha = WIDE_OPPOSITE[alpha];
         const { isPrime, isDouble } = this.variants[variantIndex];
         const rotation = getWideRotation(wideAlpha, isPrime, isDouble);
-        this.branch(ctx, index, gripIndex, cost, orientationIndex, permutationIndex, pathLength, variantIndex, wideAlpha, rotation);
+        this.branch(ctx, index, gripIndex, cost, orientationIndex, permutationIndex, pathLength, variantIndex, wideAlpha, rotation, prevFingerMask);
     }
 
     /**
@@ -452,20 +461,24 @@ export class ScrambleOptimizer {
      * @param {number} variantIndex The variant of the move to execute
      * @param {number} alpha Alpha of the move to execute
      * @param {number} rotation Rotation applied to the cube afterward, or -1 for none
+     * @param {number} prevFingerMask 10-bit finger mask of the immediately preceding move
      */
-    branch(ctx, index, gripIndex, cost, orientationIndex, permutationIndex, pathLength, variantIndex, alpha, rotation) {
+    branch(ctx, index, gripIndex, cost, orientationIndex, permutationIndex, pathLength, variantIndex, alpha, rotation, prevFingerMask) {
         const newOrientation = rotation < 0 ? orientationIndex : ORIENTATION_AFTER[orientationIndex * ROTATION_COUNT + rotation];
         const newPermutation = rotation < 0 ? permutationIndex : PERMUTATION_AFTER[permutationIndex * ROTATION_COUNT + rotation];
+        const repeatPenalty = this.evaluator.config.general.repeatPenalty ?? 0;
 
         const stepOptions = this.getStepOptions(variantIndex, alpha, gripIndex);
         for (let i = 0; i < stepOptions.length; i++) {
             const option = stepOptions[i];
+            const repeatCost = !option.transition.regripPrompt && (prevFingerMask & option.fingerMask) !== 0 ? repeatPenalty : 0;
+            const nextCost = cost + option.cost + repeatCost;
             // Same check search makes on entry; skipping the call here avoids overhead for pruned children
-            if (this.isOverBound(ctx, cost + option.cost)) continue;
+            if (this.isOverBound(ctx, nextCost)) continue;
             this.pathVariants[pathLength] = variantIndex;
             this.pathAlphas[pathLength] = alpha;
             this.pathTransitions[pathLength] = option.transition;
-            this.search(ctx, index + 1, option.nextGrip, cost + option.cost, newOrientation, newPermutation, pathLength + 1);
+            this.search(ctx, index + 1, option.nextGrip, nextCost, newOrientation, newPermutation, pathLength + 1, option.fingerMask);
         }
     }
 
@@ -493,7 +506,7 @@ export class ScrambleOptimizer {
             this.pathVariants[pathLength] = rotationVariant;
             this.pathAlphas[pathLength] = rotationAlpha;
             this.pathTransitions[pathLength] = rotationOption.transition;
-            this.branch(ctx, index, rotationOption.nextGrip, cost + rotationOption.cost, newOrientation, newPermutation, pathLength + 1, moveVariant, rotatedAlpha, -1);
+            this.branch(ctx, index, rotationOption.nextGrip, cost + rotationOption.cost, newOrientation, newPermutation, pathLength + 1, moveVariant, rotatedAlpha, -1, 0);
         }
     }
 
@@ -573,8 +586,11 @@ export class ScrambleOptimizer {
                     minResults: [],
                 };
 
+                const prevTrans = startIndex > 0 ? cand.scramble[startIndex - 1]?.transition : null;
+                const initialFingerMask = prevTrans ? getFingerMask(prevTrans.type) : 0;
+
                 this.prepareSearch(cand.scramble, startIndex, endIndex);
-                this.search(ctx, startIndex, this.evaluator.getGripIndex(cand.finalGrip), cand.cost, getOrientationIndex(cand.finalOrientation), 0, 0);
+                this.search(ctx, startIndex, this.evaluator.getGripIndex(cand.finalGrip), cand.cost, getOrientationIndex(cand.finalOrientation), 0, 0, initialFingerMask);
 
                 for (const res of ctx.minResults) {
                     // Tail moves after logicalEnd are untouched, so subtracting their count gives the partition boundary
@@ -696,13 +712,15 @@ export class ScrambleOptimizer {
             });
         }
 
+        let prevFingerMask = 0;
         for (let i = 0; i < candidate.scramble.length; i++) {
             const move = candidate.scramble[i];
             const transition = move.transition;
             if (!transition) break;
 
             const costBreakdown = {};
-            const addedCost = this.evaluator.computeCost(transition, move, this.options.cubeSize, transition.regripFrom, costBreakdown);
+            const addedCost = this.evaluator.computeCost(transition, move, this.options.cubeSize, transition.regripFrom, costBreakdown, prevFingerMask);
+            prevFingerMask = getFingerMask(transition.type);
 
             breakdown.push({
                 move: /** @type {MoveStr} */ (move.toString(formatOptions.wedgeNotation, this.options.cubeSize)),

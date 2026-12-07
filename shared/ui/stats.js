@@ -208,7 +208,7 @@ export function renderBreakdownTable(tbody, breakdownEntries, costToStyleFn) {
         tdCost.textContent = String(entry.addedCost);
 
         if (entry.costBreakdown && Object.keys(entry.costBreakdown).length > 0) {
-            const tooltipParts = Object.entries(entry.costBreakdown).filter(([k, v]) => { return v > 0 }).map(([k, v]) => `${k}: ${v}`);
+            const tooltipParts = Object.entries(entry.costBreakdown).filter(([k, v]) => v !== 0).map(([k, v]) => `${k}: ${v}`);
             tdCost.title = tooltipParts.join(", ");
         }
 
