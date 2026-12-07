@@ -627,6 +627,9 @@ export class ScrambleOptimizer {
 
         for (const top_rot of Move.TOP_ROTATIONS) {
             for (const front_rot of Move.FRONT_ROTATIONS) {
+                if (!this.options.pruneStartingOrientations && this.orientationInfo.length > 0) {
+                    this.memo.fill(Infinity);
+                }
                 const rotatedScramble = ScrambleOptimizer.copyScramble(preprocessedScramble);
                 /** @type {Orientation} */
                 const newOrientation = { up: "U", front: "F" };

@@ -172,7 +172,7 @@
                   <div class="strategy-group">
                     <h3>Limits & Optimizations (Advanced)</h3>
                     <div class="strategy-fields">
-                      <label title="Number of iterations to try on each orientation before bailing out">Max Iterations
+                      <label title="Number of iterations to try before bailing out">Max Iterations
                         <input type="number" id="iterations"/>
                       </label>
                       <label title="The most the current cost can be above the best cost before pruning the branch. Increase this if you have negative cost values">Pruning Threshold
@@ -181,7 +181,7 @@
                       <label title="If reaching an already visited state [current grip & scramble index & cube orientation] should prune the current branch">Memoize
                         <input type="checkbox" id="memoize"/>
                       </label>
-                      <label title="If an orientation search should stop early if worse than the best orientation">Prune Starting Orientations
+                      <label title="If an orientation search should stop early if worse than the best orientation (and if memo should be shared across orientations).">Prune Starting Orientations
                         <input type="checkbox" id="pruneStartingOrientations"/>
                       </label>
                     </div>
