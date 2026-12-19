@@ -8,6 +8,7 @@ document.addEventListener("DOMContentLoaded", async () => {
     const selectorStateEl = getElement("selectorState", HTMLElement);
     const pickerBtn = getElement("pickerBtn", HTMLButtonElement);
     const clearSelectorBtn = getElement("clearSelectorBtn", HTMLButtonElement);
+    const pickerErrorEl = getElement("pickerError", HTMLElement);
     const optionsBtn = getElement("optionsBtn", HTMLButtonElement);
     const versionFooter = getElement("versionFooter", HTMLElement);
 
@@ -65,6 +66,8 @@ document.addEventListener("DOMContentLoaded", async () => {
     // Launch element picker on active tab
     pickerBtn.addEventListener("click", async () => {
         if (!currentSite) return;
+        pickerErrorEl.classList.add("hidden");
+        pickerErrorEl.textContent = "";
 
         // Queue without awaiting so chrome.permissions.request keeps the user gesture.
         chrome.storage.session.set({
@@ -92,7 +95,8 @@ document.addEventListener("DOMContentLoaded", async () => {
         if (started) {
             window.close();
         } else {
-            alert("Could not start picker. Try refreshing the page.");
+            pickerErrorEl.textContent = "Could not start picker. Try refreshing the page.";
+            pickerErrorEl.classList.remove("hidden");
         }
     });
 

@@ -178,6 +178,12 @@ input:checked + .slider:before {
   margin-top: 2px;
 }
 
+.picker-error {
+  font-size: 11px;
+  color: #ef4444;
+  text-align: center;
+}
+
 .hidden {
   display: none !important;
 }
