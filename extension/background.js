@@ -7,6 +7,11 @@ import { ScrambleParser } from "../shared/cube/parser.js";
 import { getStorageItem } from "../shared/storage.js";
 /** @import { OptimizationResult } from "../shared/cube/optimizer.js" */
 
+const CONTENT_SCRIPT_JS = "extension/contentLauncher.js";
+const CONTENT_SCRIPT_CSS = "extension/content.css";
+const PENDING_PICKER_TTL_MS = 2 * 60 * 1000;
+const SELECTOR_PREFIX = "selector_";
+
 // Listen for messages from content scripts or popup
 chrome.runtime.onMessage.addListener((message, _sender, sendResponse) => {
     if (message.action === "OPEN_OPTIONS_PAGE") {
@@ -18,7 +23,140 @@ chrome.runtime.onMessage.addListener((message, _sender, sendResponse) => {
         handleOptimizeScramble(message.scrambleText).then(sendResponse);
         return true;
     }
+
+    if (message.action === "START_PICKER_FOR_SITE") {
+        chrome.storage.session.remove(["pendingPicker"]);
+        activateSitePicker(message.tabId).then(sendResponse);
+        return true;
+    }
+
+    if (message.action === "REMOVE_SITE_INTEGRATION") {
+        removeSiteIntegration(message.hostname).then(sendResponse);
+        return true;
+    }
 });
+
+chrome.runtime.onInstalled.addListener(() => syncRegisteredScripts());
+chrome.storage.onChanged.addListener((changes, area) => {
+    if (area === "local" && Object.keys(changes).some((k) => k.startsWith(SELECTOR_PREFIX))) {
+        syncRegisteredScripts();
+    }
+});
+
+// Resume element picker after granting an optional host permission (the prompt closes the popup).
+chrome.permissions.onAdded.addListener(async ({ origins = [] }) => {
+    if (origins.length === 0) return;
+
+    const { pendingPicker } = await chrome.storage.session.get(["pendingPicker"]);
+    if (!isPendingPicker(pendingPicker)) return;
+
+    await chrome.storage.session.remove(["pendingPicker"]);
+    if (Date.now() - pendingPicker.createdAt > PENDING_PICKER_TTL_MS) return;
+    if (!origins.includes(pendingPicker.originPattern)) return;
+
+    await activateSitePicker(pendingPicker.tabId);
+});
+
+/** @param {number} tabId */
+async function activateSitePicker(tabId) {
+    try {
+        if (!(await trySendStartPicker(tabId))) {
+            await chrome.scripting.insertCSS({ target: { tabId }, files: [CONTENT_SCRIPT_CSS] });
+            await chrome.scripting.executeScript({ target: { tabId }, files: [CONTENT_SCRIPT_JS] });
+            for (let i = 0; i < 20; i++) {
+                await new Promise((r) => setTimeout(r, 50));
+                if (await trySendStartPicker(tabId)) return { success: true };
+            }
+            return { success: false };
+        }
+        return { success: true };
+    } catch (err) {
+        console.error("[Cube Capo] Failed to start picker:", err);
+        return { success: false };
+    }
+}
+
+/** @param {string} hostname */
+async function removeSiteIntegration(hostname) {
+    try {
+        const [registered, { origins = [] }] = await Promise.all([
+            chrome.scripting.getRegisteredContentScripts(),
+            chrome.permissions.getAll(),
+        ]);
+        const ids = registered
+            .filter((s) => s.matches?.some((m) => hostnameFromOrigin(m) === hostname))
+            .map((s) => s.id);
+        if (ids.length > 0) await chrome.scripting.unregisterContentScripts({ ids });
+
+        const matchingOrigins = origins.filter((o) => hostnameFromOrigin(o) === hostname);
+        if (matchingOrigins.length > 0) await chrome.permissions.remove({ origins: matchingOrigins });
+    } catch (err) {
+        console.warn("[Cube Capo] Failed to remove site integration:", err);
+    }
+    return { success: true };
+}
+
+async function syncRegisteredScripts() {
+    try {
+        const [{ origins = [] }, store, registered] = await Promise.all([
+            chrome.permissions.getAll(),
+            chrome.storage.local.get(null),
+            chrome.scripting.getRegisteredContentScripts(),
+        ]);
+        const registeredIds = new Set(registered.map((s) => s.id));
+        /** @type {chrome.scripting.RegisteredContentScript[]} */
+        const toRegister = [];
+
+        for (const originPattern of origins) {
+            const hostname = hostnameFromOrigin(originPattern);
+            const selector = hostname ? store[`${SELECTOR_PREFIX}${hostname}`] : null;
+            const id = `cubecapo-${originPattern}`;
+            if (typeof selector === "string" && selector && !registeredIds.has(id)) {
+                toRegister.push({
+                    id,
+                    matches: [originPattern],
+                    js: [CONTENT_SCRIPT_JS],
+                    css: [CONTENT_SCRIPT_CSS],
+                    runAt: "document_end",
+                    persistAcrossSessions: true,
+                });
+            }
+        }
+
+        if (toRegister.length > 0) {
+            await chrome.scripting.registerContentScripts(toRegister);
+        }
+    } catch (err) {
+        console.error("[Cube Capo] Failed to sync registered content scripts:", err);
+    }
+}
+
+/** @param {number} tabId */
+const trySendStartPicker = (tabId) => new Promise((resolve) => {
+    chrome.tabs.sendMessage(tabId, { action: "START_PICKER" }, () => resolve(!chrome.runtime.lastError));
+});
+
+/** @param {string} originPattern */
+function hostnameFromOrigin(originPattern) {
+    try {
+        return new URL(originPattern.replace(/\/\*$/, "/")).hostname;
+    } catch {
+        return null;
+    }
+}
+
+/**
+ * @param {unknown} value
+ * @returns {value is { tabId: number, originPattern: string, createdAt: number }}
+ */
+function isPendingPicker(value) {
+    return (
+        typeof value === "object" && value !== null &&
+        "tabId" in value && typeof value.tabId === "number" &&
+        "originPattern" in value && typeof value.originPattern === "string" &&
+        "createdAt" in value && typeof value.createdAt === "number"
+    );
+}
 
 /**
  * Saves an optional pending scramble and opens the extension options page.

@@ -42,7 +42,7 @@ scramblemanip-js/
 │   │   ├── form.js          # Form handler: input parsing, cost config tab setup, profile list, highlights settings the active profile overrides, autosave to the active profile
 │   │   └── stats.js         # Optimization stats: CSS bar chart, breakdown table renderer, orientation matrix, cost color mapping
 └── extension/
-    ├── background.js        # Service worker: handles async OPTIMIZE_SCRAMBLE & OPEN_OPTIONS_PAGE messages
+    ├── background.js        # Service worker: handles OPTIMIZE_SCRAMBLE, OPEN_OPTIONS_PAGE, optional-permission picker activation, and dynamic content script sync/removal
     ├── contentLauncher.js   # Content script entry point: dynamically imports content.js as an ES module
     ├── content.js           # Content script: DOM observer for web timers (e.g. csTimer), visual overlay, details popup
     ├── picker.js            # Interactive element picker overlay and unique CSS selector generator

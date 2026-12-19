@@ -20,12 +20,21 @@ document.addEventListener("DOMContentLoaded", async () => {
         clearSelectorBtn.classList.toggle("hidden", !isSet);
     };
 
+    /** @type {{ tabId: number, originPattern: string } | null} */
+    let currentSite = null;
+
     // Active tab host and saved selector state
     const [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
-    if (tab && tab.url) {
+    if (tab && tab.url && tab.id !== undefined) {
         try {
-            const hostname = new URL(tab.url).hostname;
+            const url = new URL(tab.url);
+            if (url.protocol !== "http:" && url.protocol !== "https:") {
+                throw new Error("Unsupported protocol");
+            }
+            const hostname = url.hostname;
+            const originPattern = `${url.protocol}//${hostname}/*`;
             const selectorKey = `selector_${hostname}`;
+            currentSite = { tabId: tab.id, originPattern };
             hostNameEl.textContent = hostname;
 
             const store = await chrome.storage.local.get([selectorKey]);
@@ -33,6 +42,7 @@ document.addEventListener("DOMContentLoaded", async () => {
 
             clearSelectorBtn.addEventListener("click", async () => {
                 await chrome.storage.local.remove([selectorKey]);
+                await chrome.runtime.sendMessage({ action: "REMOVE_SITE_INTEGRATION", hostname });
                 setSelectorState(false);
             });
         } catch {
@@ -53,15 +63,37 @@ document.addEventListener("DOMContentLoaded", async () => {
     });
 
     // Launch element picker on active tab
-    pickerBtn.addEventListener("click", () => {
-        if (!tab?.id) return;
-        chrome.tabs.sendMessage(tab.id, { action: "START_PICKER" }, () => {
-            if (chrome.runtime.lastError) {
-                alert("Could not start picker. Try refreshing the page.");
-            } else {
-                window.close();
-            }
+    pickerBtn.addEventListener("click", async () => {
+        if (!currentSite) return;
+
+        // Queue without awaiting so chrome.permissions.request keeps the user gesture.
+        chrome.storage.session.set({
+            pendingPicker: { ...currentSite, createdAt: Date.now() },
         });
+
+        const granted = await chrome.permissions.request({ origins: [currentSite.originPattern] });
+        if (!granted) {
+            await chrome.storage.session.remove(["pendingPicker"]);
+            return;
+        }
+
+        // If the popup stayed open (e.g. permission was already granted), start immediately via background.
+        let started = false;
+        try {
+            const result = await chrome.runtime.sendMessage({
+                action: "START_PICKER_FOR_SITE",
+                ...currentSite,
+            });
+            started = Boolean(result?.success);
+        } catch (err) {
+            console.error("[Cube Capo] Failed to start picker:", err);
+        }
+
+        if (started) {
+            window.close();
+        } else {
+            alert("Could not start picker. Try refreshing the page.");
+        }
     });
 
     // Open options page
