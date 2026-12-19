@@ -18,7 +18,9 @@ scramblemanip-js/
 ├── styles.css               # Web UI CSS styles (modern, dark/light theme options, grid layouts)
 ├── package.json             # ES Module declaration ("type": "module") & npm test script
 ├── manifest.json            # WebExtension (Manifest V3) definition
-├── assets/                  # SVG icons, used as CSS mask icons (link, unlink, github, copy, rename, file-export, trash-can, reset)
+├── assets/
+│   ├── fonts/               # Bundled local variable webfonts (inter-latin.woff2, fira-code-latin.woff2)
+│   └── svg/                 # SVG icons, used as CSS mask icons (branch, copy, file-export, github, link, rename, reset, trash-can, unlink)
 ├── data/
 │   └── scrambles_NxN.txt    # 100 newline-separated WCA scrambles per cube size (2x2–7x7) for testing and statistical analysis
 ├── scratch/                 # Test script folder for agents. Excluded from git.

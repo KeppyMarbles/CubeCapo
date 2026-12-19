@@ -1,3 +1,19 @@
+@font-face {
+  font-family: 'Inter';
+  font-style: normal;
+  font-weight: 400 700;
+  font-display: swap;
+  src: url('assets/fonts/inter-latin.woff2') format('woff2');
+}
+
+@font-face {
+  font-family: 'Fira Code';
+  font-style: normal;
+  font-weight: 400 500;
+  font-display: swap;
+  src: url('assets/fonts/fira-code-latin.woff2') format('woff2');
+}
+
 :root {
   --bg: #f8fafc;
   --card-bg: #ffffff;
@@ -1032,48 +1048,48 @@ summary {
 }
 
 .icon-link {
-  -webkit-mask-image: url("./assets/link.svg");
-  mask-image: url("./assets/link.svg");
+  -webkit-mask-image: url("./assets/svg/link.svg");
+  mask-image: url("./assets/svg/link.svg");
 }
 
 .icon-unlink {
-  -webkit-mask-image: url("./assets/unlink.svg");
-  mask-image: url("./assets/unlink.svg");
+  -webkit-mask-image: url("./assets/svg/unlink.svg");
+  mask-image: url("./assets/svg/unlink.svg");
 }
 
 .icon-reset {
-  -webkit-mask-image: url("./assets/reset.svg");
-  mask-image: url("./assets/reset.svg");
+  -webkit-mask-image: url("./assets/svg/reset.svg");
+  mask-image: url("./assets/svg/reset.svg");
 }
 
 .icon-rename {
-  -webkit-mask-image: url("./assets/rename.svg");
-  mask-image: url("./assets/rename.svg");
+  -webkit-mask-image: url("./assets/svg/rename.svg");
+  mask-image: url("./assets/svg/rename.svg");
 }
 
 .icon-branch {
-  -webkit-mask-image: url("./assets/branch.svg");
-  mask-image: url("./assets/branch.svg");
+  -webkit-mask-image: url("./assets/svg/branch.svg");
+  mask-image: url("./assets/svg/branch.svg");
 }
 
 .icon-copy {
-  -webkit-mask-image: url("./assets/copy.svg");
-  mask-image: url("./assets/copy.svg");
+  -webkit-mask-image: url("./assets/svg/copy.svg");
+  mask-image: url("./assets/svg/copy.svg");
 }
 
 .icon-export {
-  -webkit-mask-image: url("./assets/file-export.svg");
-  mask-image: url("./assets/file-export.svg");
+  -webkit-mask-image: url("./assets/svg/file-export.svg");
+  mask-image: url("./assets/svg/file-export.svg");
 }
 
 .icon-delete {
-  -webkit-mask-image: url("./assets/trash-can.svg");
-  mask-image: url("./assets/trash-can.svg");
+  -webkit-mask-image: url("./assets/svg/trash-can.svg");
+  mask-image: url("./assets/svg/trash-can.svg");
 }
 
 .icon-github {
-  -webkit-mask-image: url("./assets/github.svg");
-  mask-image: url("./assets/github.svg");
+  -webkit-mask-image: url("./assets/svg/github.svg");
+  mask-image: url("./assets/svg/github.svg");
 }
 
 .btn-link-toggle {
